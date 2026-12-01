@@ -33,10 +33,11 @@ jobs:
           node --check oca-gmail-oauth.mjs
           node --check oca-email-service.mjs
           node --check run-oca-email-service-staging.mjs
+          node --check oca-email-preflight.mjs
           node --check web/oca-email-queue.mjs
           node --check web/app.mjs
       - name: Test OCA extraction and RLS review queue
-        run: node --test test/oca-email-staging.test.mjs test/oca-email-queue.test.mjs test/oca-email-worker.test.mjs test/oca-email-service.test.mjs
+        run: node --test test/oca-email-staging.test.mjs test/oca-email-queue.test.mjs test/oca-email-worker.test.mjs test/oca-email-service.test.mjs test/oca-email-preflight.test.mjs
       - name: VNext regression suite
         run: npm test
   oca-pg17:
