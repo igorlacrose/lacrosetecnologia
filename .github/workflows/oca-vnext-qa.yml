@@ -1,0 +1,36 @@
+name: OCA VNext QA
+on:
+  pull_request:
+    branches:
+      - qa/lkz-adm-vnext-20261126
+    paths:
+      - 'vnext/**'
+      - '.github/workflows/oca-vnext-qa.yml'
+permissions:
+  contents: read
+jobs:
+  oca-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vnext
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Check OCA JavaScript syntax
+        run: |
+          node --check oca-email-staging.mjs
+          node --check oca-email-queue.mjs
+          node --check web/oca-email-queue.mjs
+          node --check web/app.mjs
+      - name: Test OCA extraction and RLS review queue
+        run: node --test test/oca-email-staging.test.mjs test/oca-email-queue.test.mjs
+      - name: VNext regression suite
+        run: npm test
