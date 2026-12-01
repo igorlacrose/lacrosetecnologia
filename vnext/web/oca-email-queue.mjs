@@ -3,7 +3,9 @@ const statusLabels={awaiting_review:'Aguardando revisão',approved:'Aprovado · 
 const route='oca/review-queue';
 export async function buildOcaEmailQueue({api,element,card,form,message,isCurrent}) {
   const body=element('div',undefined,'records');
-  body.append(element('p','Piloto supervisionado. Importa propostas de teste; não monitora caixa de entrada nem envia mensagens.'));
+  body.append(element('p','Piloto supervisionado. Recebe propostas do worker de teste quando configurado. Nenhuma mensagem é enviada.'));
+  const worker=element('div');
+  body.append(worker);
   const list=element('div',undefined,'records');
   const controls=element('div');
   const refresh=element('button','Atualizar fila');
@@ -23,15 +25,23 @@ export async function buildOcaEmailQueue({api,element,card,form,message,isCurren
     if(!isCurrent()||loading)return;
     loading=true; refresh.disabled=true; nextButton.disabled=true;
     try {
-      const result=await api(route,undefined,after?{after}:{});
+      const [result,status]=await Promise.all([api(route,undefined,after?{after}:{}),api('oca/worker')]);
       if(!isCurrent())return;
+      worker.replaceChildren(element('p',!status.configured?'Worker não configurado.':status.enabled?'Captação autorizada em homologação.':'Captação pausada.'),
+        element('p','Fila técnica: '+(status.counts.queued??0)+' pendentes · '+(status.counts.processing??0)+' em processamento · '+(status.counts.failed??0)+' falhas · '+(status.counts.manual_review??0)+' revisão manual.'),
+        element('p','Limite diário de tentativas: '+status.dailyAttemptLimit));
+      if(status.enabled&&status.canPause){
+        const pause=element('button','Pausar novas extrações');pause.type='button';
+        pause.onclick=async()=>{if(!isCurrent()||pause.disabled)return;pause.disabled=true;try{await api('oca/worker',{enabled:false});if(isCurrent()){message('Captação pausada. Chamadas já iniciadas podem terminar.');await load();}}catch{if(isCurrent())message('Não foi possível pausar; confira o estado.',true);}finally{pause.disabled=false;}};
+        worker.append(pause);
+      }
       upload.hidden=false;
       list.replaceChildren();
       if(!result.items.length)list.append(element('p','Nenhuma proposta nesta página.'));
       for(const item of result.items){
         const details=element('div');
         details.append(element('p',item.email),element('p',statusLabels[item.status]??'Estado desconhecido'),
-          element('p','Referência: '+item.id));
+          element('p','Referência: '+item.id),element('p',item.source==='gmail_worker'?'Origem: captação Gmail de teste':'Origem: proposta registrada'));
         if(item.status==='awaiting_review'&&result.canReview){
           details.append(element('p','Confira a mensagem original, a identidade e a base legal. Aprovar registra um lead, não um cliente.'));
           const review=form([['decision','Decisão','select',{rejected:'Rejeitar',approved:'Aprovar cadastro de lead'}],
@@ -50,7 +60,7 @@ export async function buildOcaEmailQueue({api,element,card,form,message,isCurren
       next=result.next;nextButton.hidden=!next;
     }catch{
       if(isCurrent()){
-        upload.hidden=true;nextButton.hidden=true;next=null;
+        worker.replaceChildren();upload.hidden=true;nextButton.hidden=true;next=null;
         list.replaceChildren(element('p','Fila indisponível ou sem permissão. Confira a migração e a sessão de homologação.'));
       }
     }finally{loading=false;refresh.disabled=false;nextButton.disabled=false;}
