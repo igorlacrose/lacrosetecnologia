@@ -23,8 +23,8 @@ export async function serveOcaEmailQueue(tx, request, tenant, role, parts, data)
   }
   if (request.method!=='POST') return json({error:'Ação indisponível.'},404);
   if (parts.length===2) {
-    if (!keys(data,'consent,email,eventId,name,sourceDigest,version') ||
-      data.version!==1 || data.consent!==false || !uuid.test(data.eventId??'') ||
+    if (!keys(data,'consent,conversationId,email,eventId,name,sourceDigest,version') ||
+      data.version!==1 || data.consent!==false || !uuid.test(data.eventId??'') || !uuid.test(data.conversationId??'') ||
       !digest.test(data.sourceDigest??'') || typeof data.name!=='string' ||
       typeof data.email!=='string') return invalid();
     const name=data.name.trim(),email=data.email.trim().toLowerCase();
