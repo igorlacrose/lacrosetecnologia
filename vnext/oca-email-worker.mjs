@@ -6,8 +6,8 @@ const lock=async(tx,tenant)=>tx.query("select pg_advisory_xact_lock(hashtextexte
 const settings=async tx=>(await tx.query('select tenant_id,mailbox,label_id,enabled,daily_attempt_limit from lkz_vnext.oca_email_worker_settings')).rows[0];
 export async function assertOcaEmailWorker(db){
   await db.transaction(async tx=>{
-    const {rows:[r]}=await tx.query("select current_user as current,session_user as session,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolinherit,(select count(*) from pg_roles p where p.rolname<>current_user and pg_has_role(current_user,p.oid,'MEMBER')) as memberships from pg_roles where rolname=current_user");
-    if(r?.current!==role||r.session!==role||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb||r.rolinherit||Number(r.memberships))throw new Error('invalid_worker_role');
+    const {rows:[r]}=await tx.query("select current_user as runtime_name,session_user as session_name,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolinherit,(select count(*) from pg_roles p where p.rolname<>current_user and pg_has_role(current_user,p.oid,'MEMBER')) as memberships from pg_roles where rolname=current_user");
+    if(r?.runtime_name!==role||r.session_name!==role||r.rolsuper||r.rolbypassrls||r.rolcreaterole||r.rolcreatedb||r.rolinherit||Number(r.memberships))throw new Error('invalid_worker_role');
     const {rows:[check]}=await tx.query("select count(*)::int as count,coalesce(bool_and(row_security_active(c.oid)),false) as enforced from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='lkz_vnext' and c.relname in ('oca_email_jobs','oca_email_attempts','oca_email_worker_settings')");
     if(Number(check.count)!==3||!check.enforced)throw new Error('worker_rls_required');
   });
