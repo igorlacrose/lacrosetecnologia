@@ -41,7 +41,7 @@ with check(actor_id=auth.uid() and lkz_vnext.has_access(tenant_id,array['admin']
 create function lkz_vnext.apply_oca_email_decision()
 returns trigger language plpgsql security invoker set search_path='' as $$
 declare p lkz_vnext.oca_email_proposals%rowtype;
-declare l lkz_vnext.leads%rowtype;
+        l lkz_vnext.leads%rowtype;
 begin
   if not lkz_vnext.has_access(new.tenant_id,array['admin']) or new.actor_id is distinct from auth.uid() then
     raise exception 'OCA review denied' using errcode='42501';
