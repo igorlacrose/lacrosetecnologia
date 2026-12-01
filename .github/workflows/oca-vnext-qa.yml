@@ -28,9 +28,11 @@ jobs:
         run: |
           node --check oca-email-staging.mjs
           node --check oca-email-queue.mjs
+          node --check oca-email-worker.mjs
+          node --check run-oca-email-staging.mjs
           node --check web/oca-email-queue.mjs
           node --check web/app.mjs
       - name: Test OCA extraction and RLS review queue
-        run: node --test test/oca-email-staging.test.mjs test/oca-email-queue.test.mjs
+        run: node --test test/oca-email-staging.test.mjs test/oca-email-queue.test.mjs test/oca-email-worker.test.mjs
       - name: VNext regression suite
         run: npm test
