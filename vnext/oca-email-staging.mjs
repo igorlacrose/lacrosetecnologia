@@ -24,7 +24,7 @@ async function jsonRequest(request, url, token, body) {
   });
   if (!res.ok || !res.body) {
     await res.body?.cancel();
-    throw new Error('upstream_failed');
+    throw new Error(url.startsWith(gmail+'/')&&res.status===401?'gmail_unauthorized':'upstream_failed');
   }
   const reader = res.body.getReader();
   const chunks = [];
