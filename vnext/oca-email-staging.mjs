@@ -3,7 +3,6 @@ import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createOcaStagingSender } from './oca-staging-sender.mjs';
 import { normalizeOcaEvent } from './oca-envelope.mjs';
 
 const gmail = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -126,24 +125,6 @@ async function cli() {
     const file = await open(resolve(fileOrDigest),constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
     try { await file.writeFile(data); await file.sync(); } finally { await file.close(); }
     console.log('awaiting_review sha256='+hash(data));
-  } else if (command==='submit') {
-    requireValue(arg && /^[a-f0-9]{64}$/.test(fileOrDigest??'') && reference, 'invalid_arguments');
-    const file = await open(resolve(arg),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
-    let data;
-    try {
-      const s = await file.stat();
-      requireValue(s.isFile() && s.uid===process.getuid() && (s.mode&0o077)===0 && s.size<=8192, 'unsafe_review_file');
-      const buffer = Buffer.alloc(8193);
-      const {bytesRead} = await file.read(buffer,0,buffer.length,0);
-      requireValue(bytesRead<=8192 && bytesRead===s.size, 'invalid_review_file');
-      data = new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,bytesRead));
-    } finally { await file.close(); }
-    requireValue(hash(data)===fileOrDigest, 'review_digest_mismatch');
-    const envelope = approvedEnvelope(JSON.parse(data),reference);
-    const send = createOcaStagingSender({secret:process.env.VNEXT_OCA_HMAC_KEY});
-    const result = await send(envelope);
-    console.log('OCA staging delivery: '+result);
-    if (!['accepted','duplicate'].includes(result)) process.exitCode=2;
   } else throw new Error('invalid_command');
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
