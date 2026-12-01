@@ -31,11 +31,13 @@ test('worker reserves attempts, cannot write CRM, exposes candidate to MFA revie
     await assert.rejects(db.query("insert into lkz_vnext.leads(tenant_id,name,email) values($1,'X','x@example.test')",[tenant]),{code:'42501'});
     await assert.rejects(db.query("update lkz_vnext.oca_email_worker_settings set enabled=true"),{code:'42501'});
     await assert.rejects(db.query("insert into lkz_vnext.oca_email_jobs(tenant_id,id,message_id,source_digest) values($1,gen_random_uuid(),'other',repeat('0',64))",[fixture.secondTenant]),{code:'42501'});
-  }finally{await db.exec('reset session authorization');}
+  }finally{await db.exec('reset session authorization; reset role');}
   const admin={sub:fixture.admin,aal:'aal2'};
   const api=(route,data,identity=admin,target=tenant)=>serveWorkspace(new Request('http://localhost/api/oca/'+route+'?tenant='+target,
     data===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}),db,identity);
-  const list=await(await api('review-queue')).json();
+  const response=await api('review-queue');
+  const list=await response.json();
+  assert.equal(response.status,200,JSON.stringify(list));
   assert.equal(list.items.length,1);
   assert.equal(list.items[0].source,'gmail_worker');
   assert.equal((await db.query('select count(*)::int as total from lkz_vnext.leads')).rows[0].total,0);
@@ -49,7 +51,7 @@ test('worker reserves attempts, cannot write CRM, exposes candidate to MFA revie
   assert.equal((await api('worker',{enabled:true})).status,400);
   await db.exec('set session authorization lkz_vnext_oca_email_runtime');
   try{assert.equal((await run()).status,'paused');assert.equal(modelCalls,1);}
-  finally{await db.exec('reset session authorization');}
+  finally{await db.exec('reset session authorization; reset role');}
   assert.equal((await api('worker',undefined,{sub:fixture.secondAdmin,aal:'aal2'},fixture.secondTenant)).status,200);
   const other=await(await api('worker',undefined,{sub:fixture.secondAdmin,aal:'aal2'},fixture.secondTenant)).json();
   assert.equal(other.configured,false);
