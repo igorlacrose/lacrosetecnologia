@@ -13,10 +13,11 @@ export async function assertOcaEmailWorker(db){
   });
 }
 
-export async function runOcaEmailCycle({db,gmailToken,apiKey,model,request=fetch}) {
+export async function runOcaEmailCycle({db,gmailToken,getGmailToken,apiKey,model,request=fetch}) {
   await assertOcaEmailWorker(db);
   const s=await db.transaction(settings);
   if(!s?.enabled)return {status:'paused'};
+  if(getGmailToken)gmailToken=await getGmailToken();
   const discovery=await listPilotMessages({mailbox:s.mailbox,labelId:s.label_id,gmailToken,request});
   await db.transaction(async tx=>{
     await lock(tx,s.tenant_id);
@@ -40,7 +41,7 @@ export async function runOcaEmailCycle({db,gmailToken,apiKey,model,request=fetch
     return j;
   });
   if(!job)return {status:'idle_or_limited',truncated:discovery.truncated};
-  let state='failed',name=null,email=null;
+  let state='failed',name=null,email=null,authLost=false;
   try{
     const result=await prepareEmail({messageId:job.message_id,mailbox:s.mailbox,labelId:s.label_id,gmailToken,apiKey,model,request,
       beforeModel:()=>db.transaction(async tx=>{
@@ -53,6 +54,7 @@ export async function runOcaEmailCycle({db,gmailToken,apiKey,model,request=fetch
       state='awaiting_review';name=result.proposal.name;email=result.proposal.email;
     }else state=result.status==='not_registration'?'ignored':'manual_review';
   }catch(error){
+    authLost=error.message==='gmail_unauthorized';
     if(['unsupported_mime','unsupported_body','message_not_allowed'].includes(error.message))state='manual_review';
     else state=job.attempts<3?'queued':'failed';
   }
@@ -60,5 +62,5 @@ export async function runOcaEmailCycle({db,gmailToken,apiKey,model,request=fetch
     const {rows}=await tx.query("update lkz_vnext.oca_email_jobs set state=$4,name=$5,email=$6,lease_token=null,lease_until=null,next_attempt_at=now()+interval '5 minutes' where tenant_id=$1 and id=$2 and lease_token=$3 and state='processing' and lease_until>now() returning id",[s.tenant_id,job.id,job.lease_token,state,name,email]);
     return rows.length===1;
   });
-  return {status:completed?state:'lease_lost',truncated:discovery.truncated};
+  return {status:completed?state:'lease_lost',truncated:discovery.truncated,...(authLost?{authLost:true}:{})};
 }
