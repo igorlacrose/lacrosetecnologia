@@ -10,6 +10,7 @@ const assets = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript']],
   ['/relationship.mjs', ['relationship.mjs', 'text/javascript']],
   ['/dashboard.mjs', ['dashboard.mjs', 'text/javascript']],
+  ['/oca-email-queue.mjs', ['oca-email-queue.mjs', 'text/javascript']],
   ['/whatsapp-signup.mjs', ['whatsapp-signup.mjs', 'text/javascript']],
 ]);
 
