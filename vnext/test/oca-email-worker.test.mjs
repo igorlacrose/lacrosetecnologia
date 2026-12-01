@@ -22,16 +22,20 @@ test('worker reserves attempts, cannot write CRM, exposes candidate to MFA revie
     assert.equal(url,'https://api.openai.com/v1/responses');modelCalls++;
     return Response.json({status:'completed',output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify({kind:'cadastro',name:'Cliente Teste',email:'cliente@example.test'})}]}]});
   };
-  const run=()=>runOcaEmailCycle({db,gmailToken:'synthetic',apiKey:'synthetic',model:'test-model',request});
-  await db.exec('set session authorization lkz_vnext_oca_email_runtime');
-  try{
-    assert.equal((await run()).status,'awaiting_review');
-    assert.equal((await run()).status,'idle_or_limited');
-    assert.equal(modelCalls,1);
-    await assert.rejects(db.query("insert into lkz_vnext.leads(tenant_id,name,email) values($1,'X','x@example.test')",[tenant]),{code:'42501'});
-    await assert.rejects(db.query("update lkz_vnext.oca_email_worker_settings set enabled=true"),{code:'42501'});
-    await assert.rejects(db.query("insert into lkz_vnext.oca_email_jobs(tenant_id,id,message_id,source_digest) values($1,gen_random_uuid(),'other',repeat('0',64))",[fixture.secondTenant]),{code:'42501'});
-  }finally{await db.exec('reset session authorization; reset role');}
+  // Every worker transaction has a distinct session identity, scoped to that
+  // transaction in the embedded fixture. No global session switching leaks into
+  // the subsequent human workspace requests.
+  const workerDb={transaction:operation=>db.transaction(async tx=>{
+    await tx.exec('set local session authorization lkz_vnext_oca_email_runtime');
+    return operation(tx);
+  })};
+  const run=()=>runOcaEmailCycle({db:workerDb,gmailToken:'synthetic',apiKey:'synthetic',model:'test-model',request});
+  assert.equal((await run()).status,'awaiting_review');
+  assert.equal((await run()).status,'idle_or_limited');
+  assert.equal(modelCalls,1);
+  await assert.rejects(workerDb.transaction(tx=>tx.query("insert into lkz_vnext.leads(tenant_id,name,email) values($1,'X','x@example.test')",[tenant])),{code:'42501'});
+  await assert.rejects(workerDb.transaction(tx=>tx.query("update lkz_vnext.oca_email_worker_settings set enabled=true")),{code:'42501'});
+  await assert.rejects(workerDb.transaction(tx=>tx.query("insert into lkz_vnext.oca_email_jobs(tenant_id,id,message_id,source_digest) values($1,gen_random_uuid(),'other',repeat('0',64))",[fixture.secondTenant])),{code:'42501'});
   const admin={sub:fixture.admin,aal:'aal2'};
   const api=(route,data,identity=admin,target=tenant)=>serveWorkspace(new Request('http://localhost/api/oca/'+route+'?tenant='+target,
     data===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}),db,identity);
@@ -49,9 +53,8 @@ test('worker reserves attempts, cannot write CRM, exposes candidate to MFA revie
   assert.equal((await db.query('select count(*)::int as total from lkz_vnext.leads')).rows[0].total,1);
   assert.equal((await api('worker',{enabled:false})).status,200);
   assert.equal((await api('worker',{enabled:true})).status,400);
-  await db.exec('set session authorization lkz_vnext_oca_email_runtime');
-  try{assert.equal((await run()).status,'paused');assert.equal(modelCalls,1);}
-  finally{await db.exec('reset session authorization; reset role');}
+  assert.equal((await run()).status,'paused');
+  assert.equal(modelCalls,1);
   assert.equal((await api('worker',undefined,{sub:fixture.secondAdmin,aal:'aal2'},fixture.secondTenant)).status,200);
   const other=await(await api('worker',undefined,{sub:fixture.secondAdmin,aal:'aal2'},fixture.secondTenant)).json();
   assert.equal(other.configured,false);
