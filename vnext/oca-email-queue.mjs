@@ -14,10 +14,13 @@ export async function serveOcaEmailQueue(tx, request, tenant, role, parts, data)
     const after=new URL(request.url).searchParams.get('after');
     if (after!==null && !uuid.test(after)) return invalid();
     const {rows}=await tx.query(
-      'select p.id,p.name,p.email,p.created_at,p.actor_id,coalesce(d.decision,\'awaiting_review\') as status,'+
-      'd.created_at as reviewed_at,d.actor_id as reviewer_id from lkz_vnext.oca_email_proposals p '+
-      'left join lkz_vnext.oca_email_decisions d on (d.tenant_id,d.id)=(p.tenant_id,p.id) '+
-      'where p.tenant_id=$1 and ($2::uuid is null or p.id>$2::uuid) order by p.id limit 51',[tenant,after]);
+      "with candidates as (select p.id,p.name,p.email,p.created_at,p.actor_id,coalesce(d.decision,'awaiting_review') as status,"+
+      "d.created_at as reviewed_at,d.actor_id as reviewer_id,'manual_import' as source from lkz_vnext.oca_email_proposals p "+
+      "left join lkz_vnext.oca_email_decisions d on (d.tenant_id,d.id)=(p.tenant_id,p.id) where p.tenant_id=$1 "+
+      "union all select j.id,j.name,j.email,j.created_at,null::uuid,'awaiting_review',null::timestamptz,null::uuid,'gmail_worker' "+
+      "from lkz_vnext.oca_email_jobs j where j.tenant_id=$1 and j.state='awaiting_review' and not exists "+
+      "(select 1 from lkz_vnext.oca_email_proposals p where (p.tenant_id,p.id)=(j.tenant_id,j.id))) "+
+      "select * from candidates where ($2::uuid is null or id>$2::uuid) order by id limit 51",[tenant,after]);
     const items=rows.slice(0,50);
     return json({items,next:rows.length>50?items[49].id:null,canReview:role==='admin',autonomous:false});
   }
@@ -46,6 +49,14 @@ export async function serveOcaEmailQueue(tx, request, tenant, role, parts, data)
     if (!uuid.test(parts[2]) || !keys(data,'decision,reviewRef') ||
       !['approved','rejected'].includes(data.decision) || typeof data.reviewRef!=='string' ||
       !reviewRef.test(data.reviewRef)) return invalid();
+    // A worker never writes the human proposal or CRM. Materialize its candidate
+    // only inside the verified administrator's review transaction.
+    const {rows:[job]}=await tx.query("select id,source_digest,name,email from lkz_vnext.oca_email_jobs where tenant_id=$1 and id=$2 and state='awaiting_review'",[tenant,parts[2]]);
+    if(job){
+      await tx.query("insert into lkz_vnext.oca_email_proposals(tenant_id,id,source_digest,name,email) values($1,$2,$3,$4,$5) on conflict do nothing",[tenant,job.id,job.source_digest,job.name,job.email]);
+      const {rows}=await tx.query("select id from lkz_vnext.oca_email_proposals where tenant_id=$1 and id=$2 and source_digest=$3 and name=$4 and email=$5",[tenant,job.id,job.source_digest,job.name,job.email]);
+      if(!rows.length)return json({error:'Referência em conflito com extração automática.'},409);
+    }
     const args=[tenant,parts[2],data.decision,data.reviewRef];
     const inserted=await tx.query(
       'insert into lkz_vnext.oca_email_decisions(tenant_id,id,decision,review_ref) '+
@@ -55,6 +66,24 @@ export async function serveOcaEmailQueue(tx, request, tenant, role, parts, data)
       'select id,decision from lkz_vnext.oca_email_decisions where tenant_id=$1 and id=$2 '+
       'and decision=$3 and review_ref=$4 and actor_id=auth.uid()',args);
     return prior.rows.length?json(prior.rows[0]):json({error:'Decisão já registrada.'},409);
+  }
+  return json({error:'Ação indisponível.'},404);
+}
+
+export async function serveOcaWorkerStatus(tx,request,tenant,role,parts,data){
+  if(!['admin','operator'].includes(role))return deny();
+  if(parts.length!==2)return json({error:'Ação indisponível.'},404);
+  if(request.method==='GET'){
+    const {rows:[s]}=await tx.query("select enabled,daily_attempt_limit from lkz_vnext.oca_email_worker_settings where tenant_id=$1",[tenant]);
+    const {rows}=await tx.query("select state,count(*)::int as total from lkz_vnext.oca_email_jobs where tenant_id=$1 group by state",[tenant]);
+    return json({configured:Boolean(s),enabled:s?.enabled===true,dailyAttemptLimit:s?.daily_attempt_limit??0,counts:Object.fromEntries(rows.map(r=>[r.state,r.total])),canPause:role==='admin'});
+  }
+  if(request.method==='POST'){
+    if(role!=='admin')return deny();
+    // Only pause from the browser. Re-enabling a pilot is a separate provisioning action.
+    if(!keys(data,'enabled')||data.enabled!==false)return invalid();
+    const {rows}=await tx.query("update lkz_vnext.oca_email_worker_settings set enabled=false where tenant_id=$1 returning enabled",[tenant]);
+    return rows.length?json({enabled:false}):json({error:'Worker não configurado.'},409);
   }
   return json({error:'Ação indisponível.'},404);
 }
