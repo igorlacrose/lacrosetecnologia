@@ -80,3 +80,23 @@ Escolher host Linux ou plataforma de worker persistente isolada, conta de servi�
 Testes: `node --test test/oca-email-service.test.mjs` verifica cache, escopo, revogação, backoff, interrupção e autorização perdida com respostas sintéticas. CI também mantém testes de fila, worker, PostgreSQL 17 real descartável e regressões. Nenhum serviço de nuvem foi provisionado nem conta real autorizada. Antes de ativar: CI verde, migrações e login técnico conferidos no ambiente dedicado, autorização Google, credenciais protegidas, orçamento/monitoramento, validação real de escopo, teste com mensagem sintética, pausa e revogação. Revisar retenção, truncamento de descoberta, recuperação e LGPD antes de qualquer dado real.
 
 Referência oficial: https://developers.google.com/identity/protocols/oauth2/web-server e https://developers.google.com/identity/protocols/oauth2.
+
+## Gate operacional — antes da primeira ativação
+
+Executar nesta ordem, mantendo produção fora do escopo:
+
+1. Verificar CI do commit exato, histórico de migrações gerenciadas e compatibilidade de dependências. Preservar migrações posteriores de outros módulos. Não reexecutar db/001–020 nem executar o migrador standalone sobre Supabase gerenciado.
+2. Verificar backup recente e restaurável do projeto dedicado de homologação; se indisponível, realizar exportação lógica segura e ensaio de restauração em ambiente isolado. O snapshot do repositório não é backup dos dados. Não prosseguir com DDL hospedado enquanto isso não estiver comprovado. Preservar também configuração e grants/roles necessários. Usar a documentação oficial de backup/restore, pois disponibilidade varia por plano.
+3. Aplicar somente as novas migrações versionadas 021 e 022 pelo fluxo gerenciado, depois verificar histórico, RLS, grants, índices, triggers e ausência de acessos anon/cross-tenant. Identidade nova deve permanecer NOLOGIN até provisionamento específico.
+4. Configurar uma caixa Gmail sintética dedicada, label do usuário e cliente OAuth exclusivo com escopo gmail.readonly. Titular autoriza explicitamente acesso offline. Segredos no secret manager do host; nenhuma credencial em Git/chat/terminal histórico. Não conectar a caixa pessoal nem usar tokens de outro aplicativo.
+5. Provisionar binding desabilitado e login dedicado com TLS, sem permissões adicionais e sem credencial administrativa. Executar, com OCA_EMAIL_STAGING_ONLY=yes e OCA_EMAIL_CONTINUOUS desativado:
+
+       node oca-email-preflight.mjs
+
+   A verificação exige papel técnico restrito e binding único pausado. Renova token, consulta somente metadados do perfil e label Gmail e consulta a identidade do modelo OpenAI pelo endpoint de metadados. Não lista/abre mensagens, não realiza inferência, não modifica banco, não ativa worker e não comprova compatibilidade do modelo com JSON schema. Falha ou escopo indevido bloqueia. O resultado contém apenas estados categóricos, messageReads=0, inferenceCalls=0, canActivate=false. Teste automatizado: node --test test/oca-email-preflight.test.mjs.
+6. Após aprovação explícita da primeira rodada de homologação, preparar exatamente um e-mail fictício simples com nome e endereço de teste, label autorizado e orçamento restrito de API. Habilitar binding exclusivamente no banco de homologação; executar uma rodada, confirmar candidato e ausência de lead antes da revisão. Aprovar com sessão humana MFA e verificar lead, interação e auditoria; repetir e conferir idempotência. Testar rejeição, pausa, falha de autorização e outro tenant. Pausar novamente no encerramento.
+7. Só após o teste real bem-sucedido, implantar a instância contínua em um host persistente autorizado e monitorado. Confirmar custo/limites do provedor antes de contratar recursos. Verificar supervisor, SIGTERM, revogação, retenção, cobertura da descoberta, backup e recuperação. Não confundir CI verde com homologação operacional.
+
+Se a implantação falhar: pausar, interromper serviço, revogar/rotacionar credenciais específicas se necessário, preservar auditoria e evidências, reverter o checkout aprovado. Restaurar somente mediante procedimento revisado em banco isolado, nunca apagar tabelas do CRM. Nenhum deploy ou migração hospedada é efeito deste documento.
+
+Referências: https://supabase.com/docs/guides/platform/backups ; https://developers.google.com/identity/protocols/oauth2 ; https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.labels/get .
