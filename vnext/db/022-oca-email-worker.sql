@@ -47,7 +47,7 @@ grant select on lkz_vnext.oca_email_jobs to authenticated,lkz_vnext_oca_email_ru
 grant insert(tenant_id,id,message_id,source_digest),update(state,attempts,lease_token,lease_until,next_attempt_at,name,email) on lkz_vnext.oca_email_jobs to lkz_vnext_oca_email_runtime;
 grant select,insert(tenant_id,job_id,attempt_no) on lkz_vnext.oca_email_attempts to lkz_vnext_oca_email_runtime;
 create policy oca_setting_admin_read on lkz_vnext.oca_email_worker_settings for select to authenticated using(lkz_vnext.has_access(tenant_id,array['admin','operator']));
-create policy oca_setting_admin_update on lkz_vnext.oca_email_worker_settings for update to authenticated using(lkz_vnext.has_access(tenant_id,array['admin'])) with check(lkz_vnext.has_access(tenant_id,array['admin']));
+create policy oca_setting_admin_update on lkz_vnext.oca_email_worker_settings for update to authenticated using(lkz_vnext.has_access(tenant_id,array['admin'])) with check(not enabled and lkz_vnext.has_access(tenant_id,array['admin']));
 create policy oca_setting_worker_read on lkz_vnext.oca_email_worker_settings for select to lkz_vnext_oca_email_runtime using(runtime_name=session_user);
 create policy oca_job_human_read on lkz_vnext.oca_email_jobs for select to authenticated using(lkz_vnext.has_access(tenant_id,array['admin','operator']));
 create policy oca_job_worker_read on lkz_vnext.oca_email_jobs for select to lkz_vnext_oca_email_runtime using(exists(select 1 from lkz_vnext.oca_email_worker_settings s where s.tenant_id=oca_email_jobs.tenant_id and s.runtime_name=session_user));
