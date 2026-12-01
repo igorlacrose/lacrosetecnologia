@@ -36,3 +36,36 @@ jobs:
         run: node --test test/oca-email-staging.test.mjs test/oca-email-queue.test.mjs test/oca-email-worker.test.mjs
       - name: VNext regression suite
         run: npm test
+  oca-pg17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-local-only-not-a-secret
+          POSTGRES_DB: lkz_vnext_stage_oca
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lkz_vnext_stage_oca"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: vnext
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: PostgreSQL 17 worker integration
+        env:
+          CI_OCA_PG17_LOCAL: '1'
+        run: node --test oca-email-pg17.smoke.mjs
