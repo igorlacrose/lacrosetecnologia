@@ -15,7 +15,9 @@
   <link rel="canonical" href="https://lacrosetecnologia.com.br/igor/">
   <link rel="icon" type="image/png" href="/card/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./motion.css">
   <script defer src="/card/actions.js"></script>
+  <script defer src="./motion.js"></script>
   <title>Igor Lacrose | Tecnologia & Conectividade</title>
 </head>
 <body data-card="igor">
@@ -23,18 +25,18 @@
   <div class="page">
     <header class="topbar">
       <a class="signature" href="/igor/" aria-label="Igor Lacrose — início"><span class="signature-mark" aria-hidden="true">il<span>.</span></span><span>IGOR LACROSE</span></a>
-      <span class="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Jequié, Bahia</span>
+      <div class="topbar-actions"><span class="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> Jequié, Bahia</span><button class="icon-button" type="button" data-action="qr" aria-label="Exibir QR Code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h2v2h-2Zm4 0h2v6h-6v-2"/></svg></button><button class="icon-button" type="button" data-action="share" aria-label="Compartilhar cartão"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></svg></button></div>
     </header>
     <main id="conteudo">
       <section class="hero" aria-labelledby="nome">
         <div class="hero-copy">
           <p class="eyebrow">TECNOLOGIA & CONECTIVIDADE</p>
-          <h1 id="nome">Igor<br><span>Lacrose<span class="name-period">.</span></span></h1>
+          <h1 id="nome" aria-label="Igor Lacrose"><span class="name-line" data-name-line aria-hidden="true">Igor</span><span class="name-line name-last" data-name-line aria-hidden="true">Lacrose<span class="name-period">.</span></span></h1>
           <p class="role">Empresário <span aria-hidden="true">/</span> Consultor de tecnologia</p>
-          <p class="hero-statement">Visão de negócio.<br><strong>Profundidade técnica.</strong></p>
+          <p class="hero-statement"><span class="motion-line"><span class="motion-inner">Visão de negócio.</span></span><span class="motion-line"><strong class="motion-inner">Profundidade técnica.</strong></span></p>
           <p class="hero-description">Conecto infraestrutura, sistemas e inteligência artificial para resolver desafios reais da sua empresa.</p>
-          <nav class="hero-business-links" aria-label="Minhas empresas"><a href="#lacrose" class="hero-tech">Lacrose Tecnologia</a><a href="#nexos" class="hero-nexos">Bahia Nexos</a></nav>
-          <a class="profile-link" href="/igor/perfil/">Conheça minha trajetória <span class="profile-line" aria-hidden="true"></span></a>
+          <nav class="hero-business-links" aria-label="Minhas empresas"><a href="#empresa-lacrose" class="hero-tech">Lacrose Tecnologia</a><a href="#empresa-nexos" class="hero-nexos">Bahia Nexos</a></nav>
+          <div class="hero-profile"><a class="profile-link" href="/igor/perfil/">Conheça minha trajetória <span class="profile-line" aria-hidden="true"></span></a><button class="motion-replay" id="motion-replay" type="button" hidden aria-label="Rever a apresentação animada"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1.5 7M3 4v6h6"/></svg><span>Rever apresentação</span></button></div>
         </div>
         <div class="hero-identity" aria-hidden="true">
           <div class="identity-orbit orbit-outer"></div><div class="identity-orbit orbit-inner"></div>
@@ -42,6 +44,7 @@
           <span class="orbit-point point-cyan"></span><span class="orbit-point point-orange"></span>
           <div class="identity-monogram">il<span>.</span></div>
           <div class="identity-caption"><span class="cyan-text">TECNOLOGIA</span><span class="caption-divider"></span><span class="orange-text">CONEXÃO</span></div>
+          <span class="identity-label identity-label-top">ESTRATÉGIA APLICADA</span><span class="identity-label identity-label-bottom">SOFTWARE · INFRAESTRUTURA · IA</span>
         </div>
       </section>
       <section class="experience" aria-labelledby="experiencia">
@@ -59,20 +62,20 @@
       <section class="business-section" aria-labelledby="empresas">
         <div class="section-heading"><div><p class="eyebrow">MINHA ATUAÇÃO EMPRESARIAL</p><h2 id="empresas">Duas empresas.<br class="mobile-break"> Novas possibilidades.</h2></div><p>Escolha como posso ajudar.</p></div>
         <div class="business-grid">
-          <article class="business business-tech" aria-labelledby="lacrose">
+          <article class="business business-tech" id="empresa-lacrose" aria-labelledby="lacrose">
             <div class="business-header"><span class="business-category">SOLUÇÕES DIGITAIS</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14"/></svg></div>
             <div class="brand-row"><img class="brand-logo" src="/assets/brand/lacrose-tecnologia-dark.png" width="1280" height="1280" alt="Logo da Lacrose Tecnologia" decoding="async"><h3 id="lacrose">Lacrose<span>Tecnologia</span></h3></div>
             <p class="business-description">Da ideia à solução. Tecnologia aplicada para simplificar a rotina e fazer seu negócio avançar.</p>
             <ul class="services" aria-label="Serviços da Lacrose Tecnologia"><li>Sites, sistemas e apps</li><li>Automação com IA</li><li>Consultoria em TI</li></ul>
-            <a class="button button-tech" href="https://wa.me/5573981097097?text=Ol%C3%A1%2C%20Igor%21%20Conheci%20seu%20cart%C3%A3o%20e%20quero%20conversar%20sobre%20um%20desafio%20da%20minha%20empresa." target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l1.7-5.1A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 7.5c.8 4 2 5.2 6 6l1-1.5 2 1-.5 2c-5 1-9-3-9-7l.5-.5Z"/></svg>Conversar sobre meu projeto</a>
+            <a class="button button-tech" href="https://wa.me/5573981097097?text=Ol%C3%A1%2C%20Igor%21%20Conheci%20seu%20cart%C3%A3o%20e%20quero%20conversar%20sobre%20um%20desafio%20da%20minha%20empresa." target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l1.7-5.1A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 7.5c.8 4 2 5.2 6 6l1-1.5 2 1-.5 2c-5 1-9-3-9-7l.5-.5Z"/></svg><span class="roll"><span class="roll-track"><span>Conversar sobre meu projeto</span><span aria-hidden="true">Conversar sobre meu projeto</span></span></span></a>
             <nav class="business-links" aria-label="Mais sobre a Lacrose Tecnologia"><a href="https://lacrosetecnologia.com.br/" target="_blank" rel="noopener noreferrer">Site</a><a href="https://www.instagram.com/lacrosetecnologia/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://lacrosetecnologia.com.br/card/" target="_blank" rel="noopener noreferrer">Cartão da empresa</a></nav>
           </article>
-          <article class="business business-nexos" aria-labelledby="nexos">
+          <article class="business business-nexos" id="empresa-nexos" aria-labelledby="nexos">
             <div class="business-header"><span class="business-category">CONECTIVIDADE</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r=".5"/></svg></div>
             <div class="brand-row nexos-brand"><span class="nexos-emblem" role="img" aria-label="Logo da Bahia Nexos Telecom"></span><h3 id="nexos"><span class="nexos-bahia">Bahia</span>Nexos<span>Telecom</span></h3></div>
             <p class="business-description">Mais perto de tudo o que importa. Internet por fibra óptica para conectar sua casa e sua empresa.</p>
             <ul class="services" aria-label="Atuação da Bahia Nexos"><li>Internet por fibra óptica</li><li>Casas e empresas</li><li>Jequié e região</li></ul>
-            <a class="button button-nexos" href="https://wa.me/5573982455573?text=Ol%C3%A1%21%20Vim%20pelo%20cart%C3%A3o%20digital%20do%20Igor%20Lacrose%20e%20gostaria%20de%20conhecer%20os%20planos%20da%20Bahia%20Nexos." target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r=".5"/></svg>Consultar planos</a>
+            <a class="button button-nexos" href="https://wa.me/5573982455573?text=Ol%C3%A1%21%20Vim%20pelo%20cart%C3%A3o%20digital%20do%20Igor%20Lacrose%20e%20gostaria%20de%20conhecer%20os%20planos%20da%20Bahia%20Nexos." target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.5a16 16 0 0 1 20 0M5.5 12a10.5 10.5 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r=".5"/></svg><span class="roll"><span class="roll-track"><span>Consultar planos</span><span aria-hidden="true">Consultar planos</span></span></span></a>
             <nav class="business-links" aria-label="Mais sobre a Bahia Nexos"><a href="https://www.instagram.com/bahianexos/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://wa.me/5573982455573" target="_blank" rel="noopener noreferrer">WhatsApp comercial</a></nav>
           </article>
         </div>
@@ -88,7 +91,7 @@
       </section>
       <section class="connect" aria-labelledby="conectar">
         <div class="connect-copy"><p class="eyebrow">VAMOS MANTER CONTATO</p><h2 id="conectar">Boas conexões<br>abrem possibilidades.</h2><p>Guarde meus contatos ou compartilhe este cartão.</p></div>
-        <div class="card-tools"><button class="tool tool-save" type="button" data-action="save"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M3 21v-2a7 7 0 0 1 11-5m5 1v6m-3-3h6"/></svg><span>Salvar contatos<span class="tool-detail">Lacrose Tecnologia + Bahia Nexos</span></span></button><div class="tool-row"><button class="tool" type="button" data-action="share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></svg>Compartilhar</button><button class="tool" type="button" data-action="qr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h2v2h-2Zm4 0h2v6h-6v-2"/></svg>QR Code</button></div></div>
+        <div class="card-tools"><button class="tool tool-save" type="button" data-action="save"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M3 21v-2a7 7 0 0 1 11-5m5 1v6m-3-3h6"/></svg><span>Salvar contatos<span class="tool-detail">Lacrose Tecnologia + Bahia Nexos</span></span></button><div class="tool-row"><button class="tool" type="button" data-action="share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.5 10.5 7-4m-7 7 7 4"/></svg><span class="roll"><span class="roll-track"><span>Compartilhar</span><span aria-hidden="true">Compartilhar</span></span></span></button><button class="tool" type="button" data-action="qr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h2v2h-2Zm4 0h2v6h-6v-2"/></svg><span class="roll"><span class="roll-track"><span>QR Code</span><span aria-hidden="true">QR Code</span></span></span></button></div></div>
       </section>
     </main>
     <footer class="footer"><span>Igor Lacrose<span class="footer-separator">/</span>Tecnologia & Conectividade</span><a href="https://lacrosetecnologia.com.br/" target="_blank" rel="noopener noreferrer">Lacrose Tecnologia</a></footer>
