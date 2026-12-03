@@ -28,6 +28,11 @@ jobs:
       - name: Validar arquivos, links e SEO
         run: python scripts/site_check.py
 
+      - name: Validar movimento acessível do cartão pessoal
+        run: |
+          node --check igor/motion.js
+          node --test scripts/test_igor_motion.mjs
+
       - name: Validar cartão digital, CSP, contatos e cache offline
         run: node --test scripts/test_card.mjs
 
