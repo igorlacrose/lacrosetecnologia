@@ -33,6 +33,11 @@ jobs:
           node --check igor/motion.js
           node --test scripts/test_igor_motion.mjs
 
+      - name: Validar renovação visual da home
+        run: |
+          node --check assets/home-premium.js
+          node --test scripts/test_home_premium.mjs
+
       - name: Validar cartão digital, CSP, contatos e cache offline
         run: node --test scripts/test_card.mjs
 
