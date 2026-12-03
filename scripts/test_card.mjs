@@ -54,12 +54,12 @@ function setup({ share, clipboardFails = false, protocol = 'https:' } = {}) {
   return { element, copied, downloads, blobs, registrations, focus: () => activeElement };
 }
 
-test('ecosystem links reach the existing capabilities showcase', () => {
+test('ecosystem links reach capabilities without advertising system trials', () => {
   const links = [...html.matchAll(/<a href="([^"]+)"[^>]*class="eco-pill">([^<]+)<\/a>/g)];
   assert.deepEqual(links.map(m => m[2]), ['LCRM', 'LKZ ADM', 'LKZ ERP', 'LISP']);
   assert.ok(links.every(m => m[1] === 'https://lacrosetecnologia.com.br/#capacidades'));
   assert.match(home, /<section[^>]+id="capacidades"/);
-  assert.match(home, /class="system-showcase"/);
+  assert.doesNotMatch(home, /class="system-showcase"|href="\/?demo\//);
 });
 
 test('CSP allows the exact inline script and style without unsafe-inline or eval', () => {

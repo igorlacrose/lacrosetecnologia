@@ -9,11 +9,11 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const source=readFileSync(new URL('../assets/home-premium.js',import.meta.url),'utf8');
 const previous=execFileSync('git',['show','9bbd5950855b48690fd9974828d8279ee994b7ac:index.html'],{encoding:'utf8'});
 
-test('existing agent inputs, endpoints, script sources and capability routes remain intact',()=>{
+test('existing agent inputs and scripts remain intact while public trial links are removed',()=>{
  const identifiers=text=>[...text.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
- for(const id of identifiers(previous))assert.ok(identifiers(html).includes(id),id);
+ for(const id of identifiers(previous).filter(id=>id!=='systemShowcaseTitle'))assert.ok(identifiers(html).includes(id),id);
  for(const script of [...previous.matchAll(/<script[^>]*src="([^"]+)"/g)].map(match=>match[1]))assert.ok(html.includes(`src="${script}"`),script);
- for(const route of ['demo/lcrm/','demo/adm/','demo/erp/','demo/lisp/'])assert.ok(html.includes(`href="${route}"`));
+ assert.doesNotMatch(html,/href="\/?demo\/|class="system-showcase"/);
  const form=text=>text.match(/<form[^>]*id="agentForm"[\s\S]*?<\/form>/)[0];
  assert.equal(form(html),form(previous));
  assert.ok(html.indexOf('id="metodo"')<html.indexOf('id="agente"'));
@@ -25,8 +25,29 @@ test('the unchanged structured data retains its exact CSP hash and safe links',(
  assert.ok(html.includes(`'sha256-${hash}'`));
  assert.doesNotMatch(html,/\son\w+\s*=|\sstyle\s*=/i);
  for(const link of html.matchAll(/<a\s[^>]*target="_blank"[^>]*>/g))assert.match(link[0],/rel="[^"\n]*\bnoopener\b/);
- for(const content of ['https://cesmt.com.br/','https://studioliberty.com.br/card/','href="/igor/"','5573981097097'])assert.ok(html.includes(content));
+ for(const content of ['/projetos/cesmt/','/projetos/studio-liberty/','href="/igor/"','5573981097097'])assert.ok(html.includes(content));
  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|innerHTML|localStorage|sessionStorage|setInterval/);
+});
+
+test('portfolio cards open internal case studies instead of navigating directly to client websites',()=>{
+ for(const slug of ['cesmt','studio-liberty']){
+  const card=html.match(new RegExp(`<a class="home-project[^>]+href="/projetos/${slug}/"[^>]*>`));
+  assert.ok(card,slug);
+  assert.doesNotMatch(card[0],/target="_blank"/);
+  const page=readFileSync(new URL(`../projetos/${slug}/index.html`,import.meta.url),'utf8');
+  assert.ok(page.includes('href="/#projetos"'));
+  assert.match(page,/connect-src 'none'/);
+  assert.doesNotMatch(page,/<form|<iframe|href="[^"\n]*(?:\/admin\/|supabase\.co)|\son\w+\s*=/i);
+  for(const image of page.matchAll(/<img[^>]+src="([^"]+)"/g))assert.ok(['/assets/logo-mark.webp','/assets/projects/cesmt.jpg','/assets/projects/studio-liberty.webp'].includes(image[1]));
+ }
+});
+
+test('case studies include confirmed operational scope and retain secondary public-site links',()=>{
+ const liberty=readFileSync(new URL('../projetos/studio-liberty/index.html',import.meta.url),'utf8');
+ const cesmt=readFileSync(new URL('../projetos/cesmt/index.html',import.meta.url),'utf8');
+ for(const text of ['Landing page para o Instagram','LibertyOS','EM USO / WINDOWS','https://studioliberty.com.br/card/'])assert.ok(liberty.includes(text),text);
+ for(const text of ['Site institucional','Painel administrativo','Assistentes virtuais','IA para WhatsApp','Automação de tarefas','IA EM USO','https://cesmt.com.br/'])assert.ok(cesmt.includes(text),text);
+ assert.ok(cesmt.includes('página pública da CESMT'));
 });
 
 function setup({reduced=false,supported=true,throwAnimation=false}={}){
