@@ -25,7 +25,9 @@
   <link rel="stylesheet" href="assets/system-demos.css?v=20261106">
   <link rel="stylesheet" href="assets/agent-base.css">
   <link rel="stylesheet" href="assets/agent-studio.css">
+  <link rel="stylesheet" href="assets/home-premium.css">
   <script defer src="assets/experience.js"></script>
+  <script defer src="assets/home-premium.js"></script>
   <script defer src="assets/oca-intents.js?v=20261110-intencoes-1"></script>
   <script defer src="assets/oca-advisor.js?v=20261110-intencoes-1"></script>
   <script defer src="assets/oca-knowledge.js?v=20261111-knowledge-1"></script>
@@ -71,6 +73,7 @@
       <div class="header-center" aria-hidden="true"><i class="live-dot"></i> IDEIAS EM MOVIMENTO <span class="header-slash">/</span> JEQUIÉ, BRASIL</div>
       <nav class="primary-nav" aria-label="Navegação principal">
         <a href="#capacidades">O que criamos</a>
+        <a href="#projetos">Projetos reais</a>
         <a href="#metodo">Como pensamos</a>
         <a href="#agente">Agente IA</a>
         <a class="nav-contact" href="#agente">Iniciar conversa <span aria-hidden="true">↗</span></a>
@@ -79,6 +82,7 @@
     </div>
     <nav class="mobile-menu" id="mobileMenu" aria-label="Navegação mobile" inert>
       <a href="#capacidades">O que criamos <span>↗</span></a>
+      <a href="#projetos">Projetos reais <span>↗</span></a>
       <a href="#metodo">Como pensamos <span>↗</span></a>
       <a href="#agente">Agente IA <span>↗</span></a>
       <a href="#agente">Iniciar conversa <span>↗</span></a>
@@ -91,11 +95,11 @@
       <div class="shell hero-meta"><span class="kicker"><b>01—04</b> // SOLUÇÕES QUE SAEM DO PAPEL</span><span class="edition">LACROSE / DIGITAL EXPERIENCE <span class="edition-symbol">✳</span></span></div>
       <div class="shell hero-content">
         <div class="hero-copy" data-reveal>
-          <p class="hero-pretitle"><span class="crosshair" aria-hidden="true">✳</span> ENGENHARIA DE POSSIBILIDADES</p>
-          <h1 id="heroTitle">O PRÓXIMO<br><span class="title-outline">NÍVEL</span> NÃO<br>VEM PRONTO<span class="title-period">.</span></h1>
+          <p class="hero-pretitle"><span class="crosshair" aria-hidden="true">✳</span> SITES · SISTEMAS · AUTOMAÇÃO COM IA</p>
+          <h1 id="heroTitle" aria-label="O próximo nível não vem pronto."><span class="home-title-line" aria-hidden="true"><span data-home-letters>O PRÓXIMO</span></span><span class="home-title-line" aria-hidden="true"><span class="title-outline" data-home-letters>NÍVEL</span> <span data-home-letters>NÃO</span></span><span class="home-title-line" aria-hidden="true"><span data-home-letters>VEM PRONTO</span><span class="title-period">.</span></span></h1>
           <div class="hero-decision">
             <p><strong>A GENTE CRIA.</strong> Tecnologia que transforma processos, conecta operações e faz sua empresa avançar.</p>
-            <a class="action-primary magnetic" href="#agente"><span class="action-text">QUAL É O SEU DESAFIO?</span><span class="action-icon" aria-hidden="true">↗</span></a>
+            <div class="hero-actions"><a class="action-primary magnetic" href="#agente"><span class="action-text">QUAL É O SEU DESAFIO?</span><span class="action-icon" aria-hidden="true">↗</span></a><a class="home-human-link" href="https://wa.me/5573981097097?text=Ol%C3%A1%21%20Conheci%20o%20site%20da%20Lacrose%20e%20quero%20conversar%20sobre%20um%20projeto." target="_blank" rel="noopener noreferrer">Prefiro falar pelo WhatsApp</a></div>
           </div>
         </div>
         <div class="hero-visual" aria-label="Escultura digital interativa, formada por linhas luminosas que respondem ao movimento do ponteiro">
@@ -112,10 +116,13 @@
           </div>
         </div>
       </div>
+      <div class="home-replay-wrap shell"><button id="homeReplay" class="home-replay" type="button" hidden>Rever apresentação</button></div>
       <div class="hero-baseline shell"><div><span class="line-dot"></span> DESENVOLVIMENTO <span class="sep">•</span> AUTOMAÇÃO <span class="sep">•</span> INFRAESTRUTURA</div><a href="#manifesto">ROLE PARA EXPLORAR <span>↓</span></a></div>
     </section>
 
-    <div class="signal-marquee" aria-hidden="true"><div class="marquee-track"><span>PROBLEMAS REAIS <b>✳</b> SOLUÇÕES EXTRAORDINÁRIAS <b>✳</b> TECNOLOGIA COM PROPÓSITO <b>✳</b> PROBLEMAS REAIS <b>✳</b> SOLUÇÕES EXTRAORDINÁRIAS <b>✳</b> TECNOLOGIA COM PROPÓSITO <b>✳</b></span><span>PROBLEMAS REAIS <b>✳</b> SOLUÇÕES EXTRAORDINÁRIAS <b>✳</b> TECNOLOGIA COM PROPÓSITO <b>✳</b> PROBLEMAS REAIS <b>✳</b> SOLUÇÕES EXTRAORDINÁRIAS <b>✳</b> TECNOLOGIA COM PROPÓSITO <b>✳</b></span></div></div>
+    <section class="home-proof" aria-label="Experiência e atuação da Lacrose Tecnologia">
+      <div class="shell home-proof-grid"><div><strong>20+</strong><span>anos de experiência em tecnologia</span></div><div><strong>Do projeto à operação.</strong><span>Software, automação, infraestrutura e segurança.</span></div><a href="/igor/">Conheça Igor Lacrose<span>O profissional por trás da empresa</span></a></div>
+    </section>
 
     <section class="manifesto-section stage-section" id="manifesto" aria-labelledby="manifestoTitle">
       <div class="shell manifesto-layout">
@@ -142,7 +149,7 @@
             <div class="tab-caption">SELECIONE UMA ÁREA PARA EXPLORAR<br>O QUE PODEMOS DESENVOLVER JUNTOS.</div>
           </div>
           <div class="capability-display" id="panel-capability" role="tabpanel" aria-labelledby="tab-construir" tabindex="0">
-            <div class="display-top"><span>VISUALIZAÇÃO DE CAPACIDADE</span><span class="display-status"><i></i> SISTEMA ATIVO</span></div>
+            <div class="display-top"><span>VISUALIZAÇÃO DE CAPACIDADE</span><span class="display-status"><i></i> EXEMPLO VISUAL</span></div>
             <div class="blueprint" id="blueprint" data-mode="construir" aria-hidden="true">
               <div class="blueprint-field"></div><div class="blueprint-noise"></div>
               <div class="blueprint-construir blueprint-mode"><div class="build-frame frame-1"></div><div class="build-frame frame-2"></div><div class="build-frame frame-3"></div><div class="build-icon">&lt;/&gt;</div><div class="build-line build-line-1"></div><div class="build-line build-line-2"></div><div class="build-line build-line-3"></div><span class="blueprint-legend">MODULE / CUSTOM ENGINEERING</span></div>
@@ -170,6 +177,26 @@
 
 
 
+    <section class="home-projects stage-section" id="projetos" aria-labelledby="homeProjectsTitle">
+      <div class="shell">
+        <div class="home-projects-heading" data-home-reveal><div><p class="home-eyebrow">TRABALHO REAL / PRESENÇA DIGITAL</p><h2 id="homeProjectsTitle">Cada negócio,<br><em>uma identidade.</em></h2></div><p>Conheça projetos publicados pela Lacrose. Experiências digitais construídas para negócios com necessidades diferentes.</p></div>
+        <div class="home-project-grid">
+          <a class="home-project project-cesmt" href="https://cesmt.com.br/" target="_blank" rel="noopener noreferrer" data-home-reveal><div class="home-project-media"><img src="assets/projects/cesmt.jpg" width="1871" height="840" alt="Imagem de apresentação utilizada no site da CESMT" loading="lazy" decoding="async"></div><div class="home-project-copy"><div><span>SAÚDE OCUPACIONAL</span><h3>CESMT</h3><p>Site institucional para apresentar serviços e orientar o contato com a clínica.</p></div><span class="home-project-visit">Conhecer projeto</span></div></a>
+          <a class="home-project project-liberty" href="https://studioliberty.com.br/card/" target="_blank" rel="noopener noreferrer" data-home-reveal><div class="home-project-media"><img src="assets/projects/studio-liberty.webp" width="930" height="444" alt="Identidade visual utilizada no cartão do Studio Liberty" loading="lazy" decoding="async"></div><div class="home-project-copy"><div><span>ESTÉTICA & BEM-ESTAR</span><h3>Studio Liberty</h3><p>Apresentação digital que reúne a marca, os procedimentos e os canais de atendimento.</p></div><span class="home-project-visit">Conhecer projeto</span></div></a>
+        </div>
+        <div class="home-founder" data-home-reveal><span class="home-founder-mark" aria-hidden="true">il<span>.</span></span><div><p>VISÃO DE NEGÓCIO. PROFUNDIDADE TÉCNICA.</p><h3>Igor Lacrose</h3><span>Empresário e consultor de tecnologia. Redes, segurança, desenvolvimento e automação com IA.</span></div><a href="/igor/">Conheça minha trajetória</a></div>
+      </div>
+    </section>
+
+    <section class="method-section stage-section" id="metodo" aria-labelledby="methodTitle">
+      <div class="shell method-header"><span class="eyebrow-line">04 / NOSSO PROCESSO</span><h2 id="methodTitle">MENOS PROMESSA.<br><span>MAIS ENGENHARIA.</span></h2><p>O melhor projeto não começa com uma ferramenta. Começa com clareza.</p></div>
+      <div class="method-track shell">
+        <article class="method-step" data-reveal><span class="step-index">[ 01 ]</span><div class="step-symbol" aria-hidden="true">⌖</div><h3>ENTENDER.</h3><p>Escutamos o problema, o contexto e o impacto que ele causa no negócio.</p><span class="step-corner">↘</span></article>
+        <article class="method-step" data-reveal><span class="step-index">[ 02 ]</span><div class="step-symbol" aria-hidden="true">⌘</div><h3>DESENHAR.</h3><p>Definimos a arquitetura, os fluxos e a solução viável para cada desafio.</p><span class="step-corner">↘</span></article>
+        <article class="method-step" data-reveal><span class="step-index">[ 03 ]</span><div class="step-symbol" aria-hidden="true">✳</div><h3>ENTREGAR.</h3><p>Transformamos estratégia em tecnologia que funciona na prática.</p><span class="step-corner">↗</span></article>
+      </div>
+    </section>
+
     <!-- AGENTE COMERCIAL INTEGRADO: visual V2, lógica original preservada -->
 <section class="section agent-section agent-studio" id="agente"><div class="agent-studio-grid-shell"><div class="agent-studio-grid">
 <aside aria-label="O que o agente faz" class="agent-studio-intro">
@@ -194,7 +221,7 @@
 <img alt="" src="assets/brand/lacrose-tecnologia-dark.png"/>
 <span><strong>OCA · Agente Lacrose</strong><small>Orientação comercial e diagnóstico inicial</small></span>
 </div>
-<div class="agent-studio-panel-state"><span class="online-dot"></span> AGENTE ONLINE</div>
+<div class="agent-studio-panel-state"><span class="online-dot"></span> ATENDIMENTO COMERCIAL</div>
 <div aria-hidden="true" class="agent-studio-sound"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div aria-label="Mascote do Agente Lacrose" class="agent-studio-mascot" id="agentStudioMascot">
 <div aria-hidden="true" class="mascot-halo halo-one"></div><div aria-hidden="true" class="mascot-halo halo-two"></div>
@@ -397,15 +424,6 @@
 <button class="agent-studio-start" id="agentStudioStart" type="button">✦   Começar meu diagnóstico   ↗</button>
 
 </aside></aside></div></div></section>
-
-    <section class="method-section stage-section" id="metodo" aria-labelledby="methodTitle">
-      <div class="shell method-header"><span class="eyebrow-line">04 / NOSSO PROCESSO</span><h2 id="methodTitle">MENOS PROMESSA.<br><span>MAIS ENGENHARIA.</span></h2><p>O melhor projeto não começa com uma ferramenta. Começa com clareza.</p></div>
-      <div class="method-track shell">
-        <article class="method-step" data-reveal><span class="step-index">[ 01 ]</span><div class="step-symbol" aria-hidden="true">⌖</div><h3>ENTENDER.</h3><p>Escutamos o problema, o contexto e o impacto que ele causa no negócio.</p><span class="step-corner">↘</span></article>
-        <article class="method-step" data-reveal><span class="step-index">[ 02 ]</span><div class="step-symbol" aria-hidden="true">⌘</div><h3>DESENHAR.</h3><p>Definimos a arquitetura, os fluxos e a solução viável para cada desafio.</p><span class="step-corner">↘</span></article>
-        <article class="method-step" data-reveal><span class="step-index">[ 03 ]</span><div class="step-symbol" aria-hidden="true">✳</div><h3>ENTREGAR.</h3><p>Transformamos estratégia em tecnologia que funciona na prática.</p><span class="step-corner">↗</span></article>
-      </div>
-    </section>
 
     <section class="closing-section" id="iniciar" aria-labelledby="closingTitle">
       <div class="closing-glow" aria-hidden="true"></div>
