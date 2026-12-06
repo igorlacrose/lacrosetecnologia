@@ -55,6 +55,9 @@ jobs:
       - name: Revisar segurança da migração de mensagens
         run: node --test scripts/test_admin_message_migration.mjs
 
+      - name: Revisar segurança da migração de mensagens
+        run: node --test scripts/test_admin_message_migration.mjs
+
       - name: Validar sintaxe e respostas do assistente OCA
         run: |
           node --check app.js
