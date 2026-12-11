@@ -238,3 +238,33 @@ test('Meta verification rejects a same-length Unicode token safely', async ()=>{
     encodeURIComponent('é'.repeat(verifyToken.length))));
   assert.equal(response.status,403);
 });
+
+test('signed status-only webhooks are deduplicated and scoped to WABA and phone; no send is enabled',async t=>{
+  const db=await createPreviewDatabase();t.after(()=>db.close());
+  await connect(db,fixture.tenant,waA,phoneA);
+  await connect(db,fixture.secondTenant,waB,phoneB);
+  const handler=createMetaInboundWebhook({db,appSecret,verifyToken,hashPepper:pepper,captureStatus:true,captureInbox:true});
+  const timestamp=String(Math.floor(Date.now()/1000)-3);
+  const status=(waba=waA,phone=phoneA,state='delivered',at=timestamp)=>({
+    object:'whatsapp_business_account',entry:[{id:waba,changes:[{field:'messages',
+      value:{metadata:{phone_number_id:phone},statuses:[{id:'wamid.status.fixture',status:state,timestamp:at,pricing:{billable:false}}]}
+    }]}]
+  });
+  const event=status();
+  assert.equal((await call(handler,event,{sig:'sha256='+'0'.repeat(64)}))[0],401);
+  assert.deepEqual(await call(makeWebhook(db),event),[200,{ok:true,processed:0}]);
+  assert.deepEqual(await call(handler,status(waB,phoneA)),[200,{ok:true,processed:0}]);
+  assert.deepEqual(await call(handler,status(waA,phoneA,'read',String(Math.floor(Date.now()/1000)+3600))),[200,{ok:true,processed:0}]);
+  assert.deepEqual(await call(handler,status(waA,phoneA,'unexpected')),[200,{ok:true,processed:0}]);
+  assert.deepEqual(await call(handler,event),[200,{ok:true,processed:1}]);
+  assert.deepEqual(await call(handler,event),[200,{ok:true,processed:0}]);
+  assert.deepEqual(await call(handler,status(waA,phoneA,'read')),[200,{ok:true,processed:1}]);
+  const rows=(await db.query('select tenant_id,status,billable,request_id from lkz_vnext.whatsapp_crm_status_events order by status')).rows;
+  assert.deepEqual(rows,[{tenant_id:fixture.tenant,status:'delivered',billable:false,request_id:null},{tenant_id:fixture.tenant,status:'read',billable:false,request_id:null}]);
+  const incoming=envelope(waA,phoneA,{messageId:'wamid.timestamp.fixture',text:'Mensagem de teste'});
+  incoming.entry[0].changes[0].value.messages[0].timestamp=timestamp;
+  assert.deepEqual(await call(handler,incoming),[200,{ok:true,processed:1}]);
+  const stored=(await db.query("select extract(epoch from message_at)::text as at from lkz_vnext.whatsapp_crm_inbox where meta_message_id='wamid.timestamp.fixture'")).rows[0];
+  assert.equal(Number(stored.at),Number(timestamp));
+  assert.equal((await db.query("select count(*)::int as total from lkz_vnext.whatsapp_connections where connection_state='ready'")).rows[0].total,0);
+});

@@ -1,6 +1,7 @@
 import { startEmbeddedSignup } from './whatsapp-signup.mjs';
 import {buildRelationship} from './relationship.mjs';
 import {buildDashboard} from './dashboard.mjs';
+import {buildOcaEmailQueue} from './oca-email-queue.mjs';
 
 const title = document.querySelector('#title');
 const view = document.querySelector('#view');
@@ -359,7 +360,7 @@ async function build(section) {
       await api('oca/intake', data);
       if (token === generation) message('Lead registrado no CRM.');
     });
-    content.append(assistance, card('Registrar atendimento no CRM', intake));
+    content.append(await buildOcaEmailQueue(context), assistance, card('Registrar atendimento no CRM', intake));
     return content;
   }
 

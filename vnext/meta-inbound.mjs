@@ -44,7 +44,15 @@ async function readBytes(request,limit){
   for(const part of chunks){data.set(part,offset);offset+=part.byteLength;}
   return data;
 }
-function parseEvents(json,captureInbox){
+// Meta reports UTC Unix seconds. Unknown/future timestamps cannot establish
+// a service window or a message status. Never substitute local receipt time.
+function providerTime(value,now){
+  if(typeof value!=='string'||!/^\d{1,10}$/.test(value))return null;
+  const ms=Number(value)*1000;
+  return ms>0&&ms<=now?new Date(ms).toISOString():null;
+}
+const statusTypes=new Set(['sent','delivered','read','failed']);
+function parseEvents(json,captureInbox,captureStatus,now){
   if(json?.object!=='whatsapp_business_account'||!Array.isArray(json.entry)||
     json.entry.length>20)throw new TypeError('invalid_envelope');
   const events=[];
@@ -57,7 +65,25 @@ function parseEvents(json,captureInbox){
       const value=change.value;
       const phoneId=String(value?.metadata?.phone_number_id??'');
       const messages=echo?value?.message_echoes:value?.messages;
-      if(!id.test(phoneId)||!Array.isArray(messages)||messages.length>50)continue;
+      if(!id.test(phoneId))continue;
+      // Status-only notifications have no messages array. Parse independently.
+      if(captureStatus&&!echo&&Array.isArray(value?.statuses)){
+        if(value.statuses.length>50)throw new TypeError('batch_too_large');
+        for(const status of value.statuses){
+          const at=providerTime(status?.timestamp,now);
+          if(typeof status?.id!=='string'||!metaMessage.test(status.id)||
+             !statusTypes.has(status.status)||!at)continue;
+          const error=status.errors?.[0]?.code;
+          const errorCode=Number.isInteger(error)&&error>=0&&error<=2147483647?error:null;
+          const billable=typeof status.pricing?.billable==='boolean'?status.pricing.billable:null;
+          // Match only provider message ID, never trust an arbitrary callback
+          // correlation value to attach a status to an unsent local request.
+          events.push({kind:'status',wabaId:String(entry.id),phoneId,
+            messageId:status.id,status:status.status,at,errorCode,billable});
+          if(events.length>50)throw new TypeError('batch_too_large');
+        }
+      }
+      if(!Array.isArray(messages)||messages.length>50)continue;
       for(const message of messages){
         const body=message?.text?.body;
         if(message?.type!=='text'||typeof body!=='string')continue;
@@ -67,8 +93,9 @@ function parseEvents(json,captureInbox){
         if(!stop&&!capture)continue;
         if(!metaMessage.test(message.id??'')||!msisdn.test(peer??''))
           continue;
-        events.push({wabaId:String(entry.id),phoneId,messageId:message.id,
-          recipient:'+'+peer,stop,body:capture?body:null,direction:echo?'app_echo':'incoming'});
+        events.push({kind:'message',wabaId:String(entry.id),phoneId,messageId:message.id,
+          recipient:'+'+peer,stop,body:capture?body:null,direction:echo?'app_echo':'incoming',
+          at:captureStatus?providerTime(message.timestamp,now):null});
         if(events.length>50)throw new TypeError('batch_too_large');
       }
     }
@@ -78,7 +105,7 @@ function parseEvents(json,captureInbox){
 function hashRecipient(pepper,tenant,phone){
   return createHmac('sha256',pepper).update(tenant+':'+phone).digest('hex');
 }
-export function createMetaInboundWebhook({db,appSecret,verifyToken,hashPepper,captureInbox=false}={}){
+export function createMetaInboundWebhook({db,appSecret,verifyToken,hashPepper,captureInbox=false,captureStatus=false}={}){
   if(typeof db?.transaction!=='function'||typeof appSecret!=='string'||appSecret.length<24||
      typeof verifyToken!=='string'||verifyToken.length<24||
      typeof hashPepper!=='string'||hashPepper.length<32)
@@ -109,7 +136,7 @@ export function createMetaInboundWebhook({db,appSecret,verifyToken,hashPepper,ca
       const mac='sha256='+createHmac('sha256',appSecret).update(bytes).digest('hex');
       if(!fixedEqual(mac,claimed.toLowerCase()))
         return errorResponse(401,'signature_invalid');
-      events=parseEvents(JSON.parse(bytes.toString('utf8')),captureInbox);
+      events=parseEvents(JSON.parse(bytes.toString('utf8')),captureInbox,captureStatus,Date.now());
     }catch(err){
       return errorResponse(err instanceof RangeError?413:400,'invalid_payload');
     }
@@ -129,12 +156,26 @@ export function createMetaInboundWebhook({db,appSecret,verifyToken,hashPepper,ca
           );
           if(connections.length!==1)continue;
           const tenant=connections[0].tenant_id;
-          if(event.body!==null){
+          if(event.kind==='status'){
             const result=await tx.query(
+              'insert into lkz_vnext.whatsapp_crm_status_events '+
+              '(tenant_id,meta_phone_number_id,meta_message_id,status,event_at,error_code,billable) '+
+              'values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing',
+              [tenant,event.phoneId,event.messageId,event.status,event.at,event.errorCode,event.billable]
+            );
+            changed+=result.rowCount??result.affectedRows??0;
+            continue;
+          }
+          if(event.body!==null){
+            const args=[tenant,event.phoneId,event.messageId,event.recipient,event.direction,event.body];
+            const result=captureStatus?await tx.query(
+              'insert into lkz_vnext.whatsapp_crm_inbox '+
+              '(tenant_id,meta_phone_number_id,meta_message_id,peer_phone,direction,body,message_at) '+
+              'values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing',[...args,event.at]
+            ):await tx.query(
               'insert into lkz_vnext.whatsapp_crm_inbox '+
               '(tenant_id,meta_phone_number_id,meta_message_id,peer_phone,direction,body) '+
-              'values ($1,$2,$3,$4,$5,$6) on conflict do nothing',
-              [tenant,event.phoneId,event.messageId,event.recipient,event.direction,event.body]
+              'values ($1,$2,$3,$4,$5,$6) on conflict do nothing',args
             );
             if(!event.stop)changed+=result.rowCount??result.affectedRows??0;
           }
