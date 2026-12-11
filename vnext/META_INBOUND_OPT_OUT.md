@@ -48,3 +48,9 @@ Referências:
 - https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview
 - https://whatsapp.github.io/WhatsApp-Nodejs-SDK/api-reference/webhooks/start/
 - https://business.whatsapp.com/policy/preview?lang=pt_BR
+
+### Status da Cloud API — homologação
+
+Com as migrações recuperadas 023/024 presentes, `VNEXT_META_CRM_STATUS=1` permite capturar notificações assinadas `sent`, `delivered`, `read` e `failed` no ledger de status. O processamento usa WABA e número da conexão, ID oficial da mensagem e timestamp do provedor, sem correlacionar identificadores arbitrários a pedidos locais. Reentregas idênticas são ignoradas. O timestamp de entrada é opcional e permanece nulo se inválido ou ausente; a janela de atendimento não pode ser calculada pelo horário de recebimento local. A opção fica desligada por padrão. Não habilita envio, cobrança, transição para ready ou tratamento de eventos de ciclo de vida. Os testes usam eventos sintéticos assinados; falta callback HTTPS e prova real com número de teste.
+
+Referência oficial de payload: https://www.postman.com/meta/whatsapp-business-platform/request/rgtfq23/message-status-update-notifications
