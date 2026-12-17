@@ -124,6 +124,14 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
     message.disabled=busy||!loaded;
     summary.disabled=busy;
   }
+  // Lock controls while a confirmation is pending and fail closed if the session ends.
+  async function confirmAction(options){
+    if(busy||!active())return false;
+    busy=true;toggle();
+    try{return (await confirm(options))===true&&active();}
+    catch{return false;}
+    finally{busy=false;if(active())toggle();}
+  }
   function apply(){
     message.value=currentDraft()?.body||'';
     info.textContent='Rascunho interno. Nenhuma mensagem foi enviada pelo LKZ ADM.';
@@ -151,11 +159,12 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
   channel.onchange=async()=>{
     const chosen=channel.value;
     channel.value=currentChannel;
-    if(isDirty()&&!await confirm({
+    if(busy||!active())return;
+    if(isDirty()&&!await confirmAction({
       title:'Descartar alterações?',
       message:'O texto ainda não foi salvo. Trocar de canal descartará essas alterações.'
     }))return;
-    if(!active())return;
+    if(busy||!active())return;
     currentChannel=chosen;
     channel.value=chosen;apply();
   };
@@ -184,17 +193,18 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
   };
   remove.onclick=async()=>{
     const saved=currentDraft();
+    const selectedChannel=currentChannel;
     if(busy||!loaded||!saved||!active())return;
-    if(!await confirm({
+    if(!await confirmAction({
       title:'Excluir rascunho salvo',
       message:'Esta exclusão remove apenas o rascunho deste canal, não o cliente nem o histórico.',
       keyword:'EXCLUIR',destructive:true
     }))return;
-    if(!active())return;
+    if(busy||!active()||currentChannel!==selectedChannel||currentDraft()!==saved)return;
     busy=true;toggle();info.textContent='Excluindo...';
     let result;
     try{result=await sb.rpc('lkz_adm_crm_delete_reply_draft',{
-      p_lead:lead.id,p_channel:currentChannel,p_expected_version:saved.version
+      p_lead:lead.id,p_channel:selectedChannel,p_expected_version:saved.version
     })}catch{result={error:{code:'NETWORK'}}}
     busy=false;
     if(!active())return;
@@ -202,13 +212,13 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
       info.textContent='Exclusão não confirmada (código '+(result.error?.code||'SEM_RESPOSTA')+').';
       toggle();return;
     }
-    drafts.delete(currentChannel);message.value='';
+    drafts.delete(selectedChannel);message.value='';
     info.textContent='Rascunho excluído. Nenhum cadastro foi alterado.';
     toggle();
   };
   copy.onclick=async()=>{
     const body=message.value.trim();
-    if(!body||!active())return;
+    if(busy||!body||!active())return;
     try{
       if(!navigator.clipboard?.writeText)throw Error('CLIPBOARD_UNAVAILABLE');
       await navigator.clipboard.writeText(body);
@@ -219,7 +229,8 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
     }
   };
   reload.onclick=async()=>{
-    if(isDirty()&&!await confirm({
+    if(busy||!active())return;
+    if(isDirty()&&!await confirmAction({
       title:'Recarregar rascunhos?',
       message:'O texto não salvo será descartado. Deseja consultar a versão mais recente?'
     }))return;
@@ -227,17 +238,18 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
   };
   log.onclick=async()=>{
     const note=summary.value.trim();
+    const selectedChannel=currentChannel;
     if(busy||note.length<5||note.length>1500||!active())return;
-    if(!await confirm({
+    if(!await confirmAction({
       title:'Registrar contato efetivamente realizado?',
       message:'Confirme apenas se você realmente entrou em contato por fora do LKZ ADM. Isso não fará nenhum envio.'
     }))return;
-    if(!active())return;
-    const requestId=requestForManualContact(note,currentChannel);
+    if(busy||!active()||currentChannel!==selectedChannel||summary.value.trim()!==note)return;
+    const requestId=requestForManualContact(note,selectedChannel);
     busy=true;toggle();info.textContent='Registrando contato...';
     let result;
     try{result=await sb.rpc('lkz_adm_crm_log_manual_contact_once',{
-      p_lead:lead.id,p_channel:currentChannel,p_summary:note,p_request_id:requestId
+      p_lead:lead.id,p_channel:selectedChannel,p_summary:note,p_request_id:requestId
     })}catch{result={error:{code:'NETWORK'}}}
     busy=false;
     if(!active())return;
@@ -252,7 +264,7 @@ async function mount({panel,lead,contact,sb,confirm,isSessionActive,formatDate})
       'Contato já registrado na primeira tentativa. Nenhuma duplicação foi criada.':
       'Contato manual registrado no histórico. Nenhuma mensagem foi enviada pelo painel.';
     toggle();
-    describeEvent(panel,currentChannel,note,formatDate);
+    describeEvent(panel,selectedChannel,note,formatDate);
   };
   toggle();
   await fetchDrafts();

@@ -182,3 +182,47 @@ test('falha de rede seguida de repetição preserva a mesma chave e não duplica
   assert.equal(generated.length,1);
   assert.equal(summary.value,'');
 });
+
+
+test('confirmação pendente impede troca de canal, reentrada e ações após perda da sessão',async()=>{
+  const window={};
+  const document={createElement:tag=>new Node(tag)};
+  vm.runInNewContext(source,{window,document,navigator:{},console,
+    crypto:{randomUUID:()=> '11111111-2222-4333-8444-555555555555'}});
+  const panel=new Node('section');
+  let session=true,approve;
+  const calls=[];
+  await window.LKZCrmComms.mount({
+    panel,lead:{id:'lead-qa'},contact:null,
+    sb:{rpc:async(name,args)=>{
+      calls.push({name,args});
+      if(name==='lkz_adm_crm_list_reply_drafts')return {data:[
+        {channel:'whatsapp',body:'Rascunho A',version:1,updated_at:'2026-11-12T18:00:00Z'},
+        {channel:'email',body:'Rascunho B',version:1,updated_at:'2026-11-12T18:00:00Z'}
+      ]};
+      if(name==='lkz_adm_crm_delete_reply_draft')return {data:true};
+      throw Error('RPC inesperada: '+name);
+    }},
+    confirm:()=>new Promise(resolve=>{approve=resolve}),
+    isSessionActive:()=>session,formatDate:()=> '12/11/2026'
+  });
+  const section=panel.querySelector('[data-crm-reply]');
+  const channel=walk(section,x=>x.tagName==='select');
+  const del=walk(section,x=>x.tagName==='button'&&x.textContent==='Excluir rascunho');
+  const log=walk(section,x=>x.tagName==='button'&&x.textContent==='Registrar contato realizado');
+  const summary=walk(section,x=>x.tagName==='textarea'&&x.attributes['aria-label']==='Resumo do contato já realizado');
+  const pending=del.onclick();
+  assert.equal(channel.disabled,true);
+  await del.onclick();
+  channel.value='email';await channel.onchange();
+  assert.equal(channel.value,'whatsapp');
+  approve(true);await pending;
+  const deletions=calls.filter(x=>x.name==='lkz_adm_crm_delete_reply_draft');
+  assert.equal(deletions.length,1);
+  assert.equal(deletions[0].args.p_channel,'whatsapp');
+  summary.value='Contato de teste fictício.';
+  summary.oninput();
+  const pendingLog=log.onclick();
+  session=false;approve(true);await pendingLog;
+  assert.equal(calls.filter(x=>x.name==='lkz_adm_crm_log_manual_contact_once').length,0);
+});
