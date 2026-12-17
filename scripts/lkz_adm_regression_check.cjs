@@ -88,7 +88,8 @@ check('Estilo isolado carregado',html.includes('crm-comms.css?v=20261112-1'));
 check('Nenhuma chave privada de API introduzida',!app.includes('sb_secret_')&&!html.includes('service_role'));
 
 check('Registro manual usa RPC idempotente',require('node:fs').readFileSync('admin/crm-comms.js','utf8').includes('lkz_adm_crm_log_manual_contact_once'));
-check('Chave de retentativa preservada por conteúdo',require('node:fs').readFileSync('admin/crm-comms.js','utf8').includes('requestForManualContact(note,currentChannel)'));
+const crmComms=fs.readFileSync('admin/crm-comms.js','utf8');
+check('Chave de retentativa preservada por conteúdo e canal confirmado',crmComms.includes('const selectedChannel=currentChannel;')&&crmComms.includes('requestForManualContact(note,selectedChannel)')&&crmComms.includes('p_channel:selectedChannel,p_summary:note,p_request_id:requestId'));
 
 check('Pré-envio revisado sem transporte',html.includes('crm-previews.js?v=20261112-4')&&html.includes('crm-previews.css?v=20261112-2'));
 check('Módulo de aprovação integrado à ficha',app.includes('LKZCrmPreviews.mount')&&app.includes("profile?.role==='master'"));
