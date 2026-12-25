@@ -85,7 +85,7 @@
     revealEls.forEach((el) => observer.observe(el));
   } else revealEls.forEach((el) => el.classList.add('is-visible'));
 
-  // Custom 3D projection, drawn in a single 2D canvas. No WebGL, libraries or assets.
+  // Polvo da marca no topo, desenhado por assets/octo.js em um único canvas 2D.
   const canvas = $('#orbCanvas');
   const stage = $('#orbStage');
   if (!canvas || !stage) return;
@@ -94,11 +94,6 @@
   let w = 480, h = 480, dpr = 1, visible = true, running = true, last = 0, tick = 0;
   let targetX = 0, targetY = 0, pointerX = 0, pointerY = 0;
   const twopi = Math.PI * 2;
-  const stars = Array.from({ length: 75 }, (_, i) => {
-    const a = (i * 2.399963229728653) % twopi;
-    const r = 0.2 + (i * 17 % 73) / 91;
-    return { x: Math.cos(a) * r, y: Math.sin(a) * r, seed: i * 0.618 };
-  });
   const resize = () => {
     const rect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -126,99 +121,17 @@
     running = !document.hidden;
     if (running && visible && !reducedMotion.matches) requestAnimationFrame(frame);
   });
-  const halo = $('#pointerHalo');
-  if (halo && !coarse.matches && !reducedMotion.matches) {
-    window.addEventListener('pointermove', (e) => {
-      halo.style.left = `${e.clientX}px`; halo.style.top = `${e.clientY}px`; halo.style.opacity = '.8';
-    }, { passive: true });
-  }
-
-  const rotate = (x,y,z,ay,ax,az) => {
-    const cy = Math.cos(ay),sy = Math.sin(ay),cx = Math.cos(ax),sx = Math.sin(ax),cz = Math.cos(az),sz = Math.sin(az);
-    let X = x*cy + z*sy, Z = -x*sy + z*cy;
-    let Y = y*cx - Z*sx; Z = y*sx + Z*cx;
-    return [X*cz - Y*sz, X*sz + Y*cz, Z];
-  };
-  const project = (x,y,z,angle,ax,az,radius) => {
-    const [X,Y,Z] = rotate(x,y,z,angle,ax,az);
-    const foreshorten = 3.6/(3.6-Z*.35);
-    return [w/2 + X * radius * foreshorten, h/2 + Y * radius * foreshorten, Z];
-  };
+  const octo = window.LKZOcto && window.LKZOcto(ctx);
   const render = (time) => {
     ctx.clearRect(0,0,w,h);
-    const m = Math.min(w,h);
-    const r = m*.33;
+    if (!octo) return;
+    const calm = reducedMotion.matches, R = Math.min(w,h)*.15, cx = w/2, cy = h*.36;
+    const idle = (p) => { const u=(p-3.5)/3.5; return [cx+u*R*2.9, cy+R*(1.75+(1-u*u)*1.1-(p%2)*.3)]; };
     pointerX += (targetX-pointerX) * .055;
     pointerY += (targetY-pointerY) * .055;
-    const turn = reducedMotion.matches ? .35 : time*.000145;
-    const ax = -.22 + pointerY*.23;
-    const az = -.18 + pointerX*.16;
-    const angle = turn + pointerX*.28;
-    // Background central aura and reticle.
-    const halo = ctx.createRadialGradient(w/2,h/2,m*.08,w/2,h/2,m*.48);
-    halo.addColorStop(0,'rgba(51,118,255,.13)'); halo.addColorStop(.6,'rgba(31,81,236,.055)'); halo.addColorStop(1,'rgba(3,11,23,0)');
-    ctx.fillStyle = halo; ctx.fillRect(0,0,w,h);
-    ctx.strokeStyle='rgba(90,166,245,.20)';ctx.lineWidth=.7;
-    ctx.beginPath();ctx.arc(w/2,h/2,r*1.19,0,twopi);ctx.stroke();
-    // Interlaced latitude filaments, with actual depth-driven illumination.
-    for (let lat=1;lat<=16;lat++) {
-      const phi = -Math.PI/2 + lat*Math.PI/17;
-      let prev=null;
-      for (let k=0;k<=170;k++) {
-        const theta = k/170*twopi;
-        const ripple = 1+.032*Math.sin(theta*5 + phi*6 + turn*7);
-        const xyz=[Math.cos(phi)*Math.cos(theta)*ripple, Math.sin(phi)*ripple, Math.cos(phi)*Math.sin(theta)*ripple];
-        const v = project(...xyz, angle, ax, az, r);
-        if (prev) {
-          const deep=(v[2]+prev[2])/2;
-          ctx.beginPath();ctx.moveTo(prev[0],prev[1]);ctx.lineTo(v[0],v[1]);
-          ctx.lineWidth=deep>0 ? 1.15 : .46;
-          ctx.strokeStyle=deep>0?`rgba(114,225,255,${.26+deep*.37})`:`rgba(37,88,197,${.10+(.8+deep)*.07})`;
-          ctx.stroke();
-        }
-        prev=v;
-      }
-    }
-    // Vertical meridians, slightly offset for a luminous woven volume.
-    for (let lon=0;lon<27;lon++) {
-      const t = lon/27*twopi;
-      let prev = null;
-      for (let k=0;k<=84;k++) {
-        const phi=-Math.PI/2 + k/84*Math.PI;
-        const v=project(Math.cos(phi)*Math.cos(t),Math.sin(phi),Math.cos(phi)*Math.sin(t),angle,ax,az,r);
-        if(prev){const deep=(v[2]+prev[2])/2;ctx.beginPath();ctx.moveTo(prev[0],prev[1]);ctx.lineTo(v[0],v[1]);ctx.lineWidth=deep>0?.83:.42;ctx.strokeStyle=deep>0?`rgba(65,138,255,${.21+deep*.2})`:'rgba(48,90,155,.08)';ctx.stroke()}
-        prev=v;
-      }
-    }
-    // Two anomalous flowing ribbons are the visual signature of this studio concept.
-    for(let ribbon=0;ribbon<2;ribbon++){
-      const phase=ribbon*Math.PI;
-      ctx.save();ctx.shadowBlur=12;ctx.shadowColor=ribbon?'#4a8aff':'#82faff';
-      let prev=null;
-      for(let i=0;i<=195;i++){
-        const t=i/195*twopi*2.5;
-        const phi=Math.sin(t*1.15+phase+turn*2)*.53;
-        const theta=t+phase+turn*.9;
-        const radiusScale=1.015+.026*Math.sin(t*5+phase+turn*3);
-        const v=project(Math.cos(phi)*Math.cos(theta)*radiusScale,Math.sin(phi)*radiusScale,Math.cos(phi)*Math.sin(theta)*radiusScale,angle,ax,az,r);
-        if(prev){ctx.beginPath();ctx.moveTo(prev[0],prev[1]);ctx.lineTo(v[0],v[1]);ctx.strokeStyle=ribbon?'rgba(65,119,255,.48)':'rgba(139,246,255,.73)';ctx.lineWidth=1.8;ctx.stroke()}
-        prev=v;
-      }
-      ctx.restore();
-    }
-    // Spark points have deterministic positions to avoid frame flicker.
-    stars.forEach((s,i)=>{
-      const theta=i*2.39996+angle*.47, phi=Math.asin((i*2/75)-1);
-      const v=project(Math.cos(phi)*Math.cos(theta),Math.sin(phi),Math.cos(phi)*Math.sin(theta),angle,ax,az,r);
-      if(v[2]<-.25)return;
-      const glow=.5+.5*Math.sin(time*.0011+s.seed*7);
-      ctx.beginPath();ctx.arc(v[0],v[1],(i%12===0?2:0.95)+glow*.4,0,twopi);
-      ctx.fillStyle=`rgba(188,248,255,${.28+glow*.6})`;
-      ctx.shadowBlur= i%12===0 ? 16 : 3;ctx.shadowColor='#7acaff';ctx.fill();
-    });ctx.shadowBlur=0;
-    // Center focal pulse.
-    const cr=4+Math.sin(time*.0018)*1.3;
-    ctx.beginPath();ctx.arc(w/2,h/2,cr,0,twopi);ctx.fillStyle='rgba(187,252,255,.88)';ctx.shadowBlur=25;ctx.shadowColor='#6deaff';ctx.fill();ctx.shadowBlur=0;
+    octo.set({ R, cx, cy, calm, idle });
+    for (const p of [0,2,4,6,1,3,5,7]) octo.arm(octo.path(p,idle(p),0,time), p, p%2===1, p%2===0, calm ? -1 : ((time-p*420)%3400)/700);
+    octo.head(time, [pointerX, pointerY]);
   };
   const frame = (time) => {
     if (!visible || !running || reducedMotion.matches) return;
