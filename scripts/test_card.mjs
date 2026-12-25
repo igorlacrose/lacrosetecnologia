@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../card/index.html', import.meta.url), 'utf8');
 const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const script = readFileSync(new URL('../card/card.js', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../card/sw.js', import.meta.url), 'utf8');
 const cardUrl = 'https://lacrosetecnologia.com.br/card/';
 
@@ -24,19 +23,16 @@ function setup({ share, clipboardFails = false, protocol = 'https:' } = {}) {
         addEventListener(type, callback) { this.handlers[type] = callback; },
         setAttribute(name, value) { this.attributes[name] = value; },
         focus() { activeElement = this.id; },
+        showModal() { this.open = true; },
         click() { return this.handlers.click?.(); }
       });
     }
     return elements.get(id);
   };
-  const logo = element('.emblem-box img');
-  logo.complete = true;
-  logo.naturalWidth = 68;
-  logo.nextElementSibling = { hidden: true };
   const blobs = [];
   const document = {
     getElementById: element, querySelector: element,
-    addEventListener(type, callback) { if (type === 'DOMContentLoaded') this.ready = callback; },
+    addEventListener(type, callback) {  },
     createElement() { return { click() { downloads.push({ href: this.href, download: this.download }); } }; },
     body: { appendChild() {}, removeChild() {} }
   };
@@ -50,54 +46,36 @@ function setup({ share, clipboardFails = false, protocol = 'https:' } = {}) {
     URL: { createObjectURL(blob) { blobs.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     setTimeout() { return 1; }, clearTimeout() {}
   });
-  document.ready();
   return { element, copied, downloads, blobs, registrations, focus: () => activeElement };
 }
 
-test('ecosystem links reach capabilities without advertising system trials', () => {
-  const links = [...html.matchAll(/<a href="([^"]+)"[^>]*class="eco-pill">([^<]+)<\/a>/g)];
-  assert.deepEqual(links.map(m => m[2]), ['LCRM', 'LKZ ADM', 'LKZ ERP', 'LISP']);
-  assert.ok(links.every(m => m[1] === 'https://lacrosetecnologia.com.br/#capacidades'));
+test('the card does not advertise systems that are not ready', () => {
+  assert.doesNotMatch(html, /LCRM|LKZ ADM|LKZ ERP|LISP|eco-pill/);
   assert.match(home, /<section[^>]+id="capacidades"/);
   assert.doesNotMatch(home, /class="system-showcase"|href="\/?demo\//);
 });
 
-test('CSP allows the exact inline script and style without unsafe-inline or eval', () => {
+test('CSP allows only same-origin scripts and styles, with nothing inline', () => {
   const policy = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
-  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
-  for (const tag of ['script', 'style']) {
-    const content = html.match(new RegExp(`<${tag}>([\\s\\S]*?)<\/${tag}>`))[1];
-    const hash = createHash('sha256').update(content).digest('base64');
-    const directive = policy.split(';').find(d => d.trim().startsWith(`${tag}-src `));
-    assert.ok(directive.includes(`'sha256-${hash}'`), `${tag} hash must match`);
-  }
-  assert.doesNotMatch(html, /\son\w+\s*=|\sstyle\s*=/i);
+  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|https:\/\//);
+  assert.match(policy, /script-src 'self';/);
+  assert.match(policy, /style-src 'self';/);
+  assert.doesNotMatch(html, /<style|<script(?![^>]*\ssrc=)|\son\w+\s*=|\sstyle\s*=/i);
   assert.doesNotMatch(script, /innerHTML|localStorage|sessionStorage|eval\(|new Function/);
 });
 
 test('contact links preserve both commercial numbers and safe new tabs', () => {
-  const app = setup();
-  assert.equal(app.element('telLink').href, 'tel:+5573981097097');
-  assert.match(app.element('waLink').href, /^https:\/\/wa.me\/5573981097097\?text=/);
+  assert.match(html, /href="tel:\+5573981097097"/);
+  assert.match(html, /href="https:\/\/wa\.me\/5573981097097\?text=/);
   assert.match(html, /href="https:\/\/wa.me\/5573982455573"/);
   for (const a of html.matchAll(/<a\s[^>]*target="_blank"[^>]*>/g)) assert.match(a[0], /rel="[^"\n]*\bnoopener\b/);
 });
 
-test('flip and return move focus and disable the hidden face, including repeated use', async () => {
+test('the QR button opens the dialog with the local QR image', async () => {
   const app = setup();
-  for (let i = 0; i < 3; i++) {
-    await app.element('flipToBackBtn').click();
-    assert.equal(app.element('.card-front').inert, true);
-    assert.equal(app.element('.card-back').inert, false);
-    assert.equal(app.element('.card-front').attributes['aria-hidden'], 'true');
-    assert.equal(app.focus(), 'flipToFrontBtn');
-    assert.equal(app.element('cardFlipper').classList.contains('is-flipped'), true);
-    await app.element('flipToFrontBtn').click();
-    assert.equal(app.element('.card-front').inert, false);
-    assert.equal(app.element('.card-back').inert, true);
-    assert.equal(app.focus(), 'flipToBackBtn');
-    assert.equal(app.element('cardFlipper').classList.contains('is-flipped'), false);
-  }
+  await app.element('qrBtn').click();
+  assert.equal(app.element('dl').open, true);
+  assert.match(html, /src="qr-card\.png"/);
 });
 
 test('downloaded vCard has CRLF, escaped text, both phones and the canonical card URL', async () => {
@@ -111,16 +89,14 @@ test('downloaded vCard has CRLF, escaped text, both phones and the canonical car
   assert.match(vcf, /TEL;TYPE=WORK,VOICE:\+5573981097097\r\n/);
   assert.match(vcf, /TEL;TYPE=WORK,VOICE:\+5573982455573\r\n/);
   assert.ok(vcf.includes(`URL:${cardUrl}\r\n`));
-  assert.match(vcf, /sob medida\\, IA/);
+  assert.match(vcf, /Sites\\, sistemas/);
   assert.ok(vcf.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
 });
 
-test('copy actions and sharing fallback use the canonical URL', async () => {
+test('sharing without the native sheet copies the canonical URL', async () => {
   const app = setup();
-  await app.element('copyPhoneBtn').click();
-  await app.element('copyUrlBtn').click();
   await app.element('shareBtn').click();
-  assert.deepEqual(app.copied, ['+55 (73) 98109-7097', cardUrl, cardUrl]);
+  assert.deepEqual(app.copied, [cardUrl]);
 });
 
 test('native share sends the right payload and falls back on real errors but respects cancellation', async () => {
@@ -138,19 +114,14 @@ test('native share sends the right payload and falls back on real errors but res
   assert.equal(cancel.copied.length, 0);
 });
 
-test('clipboard denial displays recoverable contact data', async () => {
+test('clipboard denial displays the card address', async () => {
   const app = setup({ clipboardFails: true });
-  await app.element('copyPhoneBtn').click();
-  assert.equal(app.element('toast').textContent, '+55 (73) 98109-7097');
   await app.element('shareBtn').click();
   assert.equal(app.element('toast').textContent, cardUrl);
 });
 
-test('logo errors use the existing fallback and SW registration is HTTPS scoped', async () => {
+test('SW registration is HTTPS only and scoped to the card', () => {
   const app = setup();
-  app.element('.emblem-box img').handlers.error();
-  assert.equal(app.element('.emblem-box img').hidden, true);
-  assert.equal(app.element('.emblem-box img').nextElementSibling.hidden, false);
   assert.equal(app.registrations[0][0], '/card/sw.js');
   assert.equal(app.registrations[0][1].scope, '/card/');
   assert.equal(app.registrations[0][1].updateViaCache, 'none');
@@ -175,7 +146,7 @@ function setupWorker() {
     },
     caches: {
       async open() { return cache; },
-      async keys() { return [prefix + 'v6-premium-approved', prefix + 'v7-executive-card', 'other-app-cache']; },
+      async keys() { return [prefix + 'v6-premium-approved', prefix + 'v8-polvo', 'other-app-cache']; },
       async delete(key) { deleted.push(key); }
     },
     async fetch() { if (offline) throw new Error('offline'); return new Response('fresh card'); }

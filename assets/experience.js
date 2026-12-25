@@ -85,7 +85,7 @@
     revealEls.forEach((el) => observer.observe(el));
   } else revealEls.forEach((el) => el.classList.add('is-visible'));
 
-  // Custom 3D projection, drawn in a single 2D canvas. No WebGL, libraries or assets.
+  // Polvo da marca no topo, desenhado por assets/octo.js em um único canvas 2D.
   const canvas = $('#orbCanvas');
   const stage = $('#orbStage');
   if (!canvas || !stage) return;
@@ -121,31 +121,17 @@
     running = !document.hidden;
     if (running && visible && !reducedMotion.matches) requestAnimationFrame(frame);
   });
-  const rotate = (x,y,z,ay,ax,az) => {
-    const cy = Math.cos(ay),sy = Math.sin(ay),cx = Math.cos(ax),sx = Math.sin(ax),cz = Math.cos(az),sz = Math.sin(az);
-    let X = x*cy + z*sy, Z = -x*sy + z*cy;
-    let Y = y*cx - Z*sx; Z = y*sx + Z*cx;
-    return [X*cz - Y*sz, X*sz + Y*cz, Z];
-  };
-  const dots = Array.from({ length: 1100 }, (_, i) => {
-    const y = 1 - 2 * (i + .5) / 1100, ring = Math.sqrt(1 - y * y), a = i * 2.399963;
-    return [Math.cos(a) * ring, y, Math.sin(a) * ring];
-  });
+  const octo = window.LKZOcto && window.LKZOcto(ctx);
   const render = (time) => {
     ctx.clearRect(0,0,w,h);
-    const r = Math.min(w,h)*.42;
+    if (!octo) return;
+    const calm = reducedMotion.matches, R = Math.min(w,h)*.15, cx = w/2, cy = h*.36;
+    const idle = (p) => { const u=(p-3.5)/3.5; return [cx+u*R*2.9, cy+R*(1.75+(1-u*u)*1.1-(p%2)*.3)]; };
     pointerX += (targetX-pointerX) * .055;
     pointerY += (targetY-pointerY) * .055;
-    const angle = (reducedMotion.matches ? .35 : time*.000133) + pointerX*1.1;
-    const ax = -.35 + pointerY*.7;
-    for (const [x,y,z] of dots) {
-      const [X,Y,Z] = rotate(x,y,z,angle,ax,0);
-      const band = Math.abs(y - .22*Math.sin(Math.atan2(z,x)*2)) < .09;
-      ctx.fillStyle = Z<0 ? '#2a3340' : band ? '#3b8cf0' : Z>.6 ? '#dfe3e8' : '#8993a3';
-      ctx.beginPath();
-      ctx.arc(w/2+X*r, h/2+Y*r, (Z<0 ? 1 : 1.3+Z*1.1)*(band ? 1.35 : 1), 0, twopi);
-      ctx.fill();
-    }
+    octo.set({ R, cx, cy, calm, idle });
+    for (const p of [0,2,4,6,1,3,5,7]) octo.arm(octo.path(p,idle(p),0,time), p, p%2===1, p%2===0, calm ? -1 : ((time-p*420)%3400)/700);
+    octo.head(time, [pointerX, pointerY]);
   };
   const frame = (time) => {
     if (!visible || !running || reducedMotion.matches) return;
