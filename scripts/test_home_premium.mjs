@@ -38,7 +38,7 @@ test('portfolio cards open internal case studies instead of navigating directly 
   assert.ok(page.includes('href="/#projetos"'));
   assert.match(page,/connect-src 'none'/);
   assert.doesNotMatch(page,/<form|<iframe|href="[^"\n]*(?:\/admin\/|supabase\.co)|\son\w+\s*=/i);
-  for(const image of page.matchAll(/<img[^>]+src="([^"]+)"/g))assert.ok(['/assets/logo-mark.webp','/assets/projects/cesmt.jpg','/assets/projects/studio-liberty.webp'].includes(image[1]));
+  for(const image of page.matchAll(/<img[^>]+src="([^"]+)"/g))assert.ok(['/assets/logo-lt.svg','/assets/projects/cesmt.jpg','/assets/projects/studio-liberty.webp'].includes(image[1]));
  }
 });
 

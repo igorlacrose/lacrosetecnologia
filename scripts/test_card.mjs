@@ -193,7 +193,7 @@ test('SW updates only its own cache and precaches the approved logo', async () =
   const sw = setupWorker();
   await sw.lifecycle('install');
   await sw.lifecycle('activate');
-  assert.ok(sw.added.includes('/assets/logo-mark.webp'));
+  assert.ok(sw.added.includes('/assets/logo-lt.svg'));
   assert.ok(sw.added.includes('index.html'));
   assert.deepEqual(sw.deleted, [`lacrose-card:${cardUrl}:v6-premium-approved`]);
   assert.deepEqual(sw.state(), { claimed: true, skipped: true });
