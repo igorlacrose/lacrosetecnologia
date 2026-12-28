@@ -30,7 +30,7 @@ nav a{display:flex;align-items:center;gap:12px;text-decoration:none;color:#aeb9d
 nav a:hover{background:#1c2644}nav a.on{background:linear-gradient(135deg,#7259ed,#5a43cc);color:#fff;box-shadow:0 8px 24px #7259ed44}
 nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .local{margin-top:auto;font-size:11px;color:#8f9bbd;padding:0 6px}
-.credit{display:block;font-size:11.5px;color:#aeb9d6;text-decoration:none;border-top:1px solid #28324e;padding:11px 6px 0;margin-top:4px}.credit b{color:#c9bcff}.credit:hover b{text-decoration:underline}
+.credit{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#aeb9d6;text-decoration:none;border-top:1px solid #28324e;padding:11px 6px 0;margin-top:4px}.credit b{color:#c9bcff}.credit:hover b{text-decoration:underline}
 html{overscroll-behavior-y:none}main{transform-origin:50% 100%}
 main{padding:clamp(14px,2.4vw,34px);min-width:0;padding-bottom:40px}
 .top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
@@ -71,7 +71,7 @@ input[type=checkbox]{width:22px;min-height:22px;accent-color:#7259ed;flex:none}
 .in .bar i{animation:fill .9s .2s both}.in .col{transform-box:fill-box;transform-origin:bottom;animation:grow .8s .2s both}.in .ring{animation:draw 1.2s .2s both}.in .line{stroke-dasharray:1;animation:dash 1.2s .4s both}.in .donut{animation:spin .8s .2s both}
 @media(max-width:1180px){.s3{grid-column:span 6}.s4,.s5,.s6,.s7,.s8{grid-column:span 12}}
 @media(max-width:860px){.app{display:block}aside{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid #28324e;background:#111932}
-.brand,.local{display:none}nav{flex-direction:row}.credit{text-align:center;padding:5px 0 0;margin-top:3px;font-size:10.5px}nav a{flex:1;min-width:0;flex-direction:column;gap:3px;padding:7px 0;font-size:10.5px}
+.brand,.local{display:none}nav{flex-direction:row}.credit{justify-content:center;padding:5px 0 0;margin-top:3px;font-size:10.5px}nav a{flex:1;min-width:0;flex-direction:column;gap:3px;padding:7px 0;font-size:10.5px}
 main{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:132px}#toast{bottom:118px}}
 @media(max-width:520px){.s3{grid-column:span 12}.card{padding:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -84,7 +84,7 @@ main{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:132px}#toa
 <div class="brand"><img src="icon.svg" alt=""><div><strong>Flu<b>X</b></strong><span>controle financeiro</span></div></div>
 <nav id="nav" aria-label="Seções"></nav>
 <div class="local">LOCAL BETA 04<br>Dados somente neste navegador. Sem banco ou nuvem.</div>
-<a class="credit" href="https://lacrosetecnologia.com.br/" target="_blank" rel="noopener noreferrer">Desenvolvido pela <b>Lacrose Tecnologia</b></a>
+<a class="credit" href="https://lacrosetecnologia.com.br/" target="_blank" rel="noopener noreferrer"><img src="lacrose-lt.svg" alt="" width="22" height="22"><span>Desenvolvido pela <b>Lacrose Tecnologia</b></span></a>
 </aside>
 <main>
 <div class="top"><div><h1 id="title">Seu dinheiro, sob controle.</h1><div class="muted" id="subtitle">Seu fluxo financeiro, organizado.</div></div>
