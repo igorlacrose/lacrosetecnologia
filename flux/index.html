@@ -1,3 +1,96 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"><meta name="theme-color" content="#10172d"><title>Lacrose FluX • Local Beta</title><link rel="manifest" href="manifest.webmanifest"><style>
-:root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#e9edff;background:#0b1020}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{border:0;border-radius:12px;background:#7259ed;color:white;padding:12px 17px;cursor:pointer;font-weight:650}button.secondary{background:#27314e}button.danger{background:#823d55}button:disabled{opacity:.45}header{padding:18px 26px;background:#111932;border-bottom:1px solid #28324e;display:flex;justify-content:space-between;align-items:center;gap:12px}header strong{font-size:23px}header span{color:#aeb9d6}main{max-width:1240px;margin:auto;padding:26px}h1{font-size:30px;margin:0 0 6px}.muted{color:#aeb9d6}.layout{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:24px 0}.card{background:#151e38;border:1px solid #293452;border-radius:18px;padding:22px;box-shadow:0 10px 35px #05081430}.card small{color:#aeb9d6}.number{font-size:27px;font-weight:750;margin-top:12px}.green{color:#5ddcb3}.red{color:#ff9caa}.grid{display:grid;grid-template-columns:1fr 1.3fr;gap:16px}form{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:flex;flex-direction:column;gap:7px;color:#c4cce1;font-size:13px}label.wide{grid-column:span 2}input,select{width:100%;border:1px solid #344262;border-radius:10px;background:#0d152a;color:#f3f5ff;padding:12px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px 7px;border-bottom:1px solid #2a3450}th{color:#aeb9d6;font-weight:500}.actions{display:flex;gap:9px;flex-wrap:wrap}.notice{padding:12px 15px;border-radius:12px;background:#283550;color:#dbe5ff;margin:15px 0}.notice.error{background:#5b2739}.scroll{overflow-x:auto}@media(max-width:800px){.grid{grid-template-columns:1fr}.layout{grid-template-columns:1fr}main{padding:16px}header{padding:16px}h1{font-size:24px}}@media(max-width:420px){form{grid-template-columns:1fr}label.wide{grid-column:span 1}}
-</style></head><body><header><div><strong>FluX</strong> <span>by Lacrose Tecnologia</span></div><span>LOCAL BETA 02</span></header><main><h1>Seu dinheiro, sob controle.</h1><div class="muted">Seus registros permanecem neste navegador. Sem conexão bancária ou nuvem.</div><div id="notice" class="notice">Inicializando armazenamento local...</div><section class="layout"><div class="card"><small>Receitas</small><div class="number green" id="income">—</div></div><div class="card"><small>Despesas</small><div class="number red" id="expense">—</div></div><div class="card"><small>Saldo calculado</small><div class="number" id="balance">—</div></div></section><section class="grid"><div class="card"><h2>Novo lançamento</h2><form id="entry"><label>Data<input id="date" type="date" required></label><label>Tipo<select id="type"><option value="income">Receita</option><option value="expense">Despesa</option></select></label><label class="wide">Descrição<input id="description" maxlength="200" required></label><label>Categoria<input id="category" maxlength="80" required placeholder="Ex.: Alimentação"></label><label>Valor (R$)<input id="amount" type="number" step="0.01" min="0.01" max="999999999" required></label><label class="wide"><button type="submit" id="save">Salvar lançamento</button></label></form></div><div class="card"><h2>Lançamentos</h2><div class="scroll"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div></section><section class="card" style="margin-top:16px"><h2>Proteção dos dados</h2><p class="muted">Exporte regularmente seu backup e guarde uma cópia fora do dispositivo. Armazenamento do navegador pode ser apagado pelo sistema ou pelo usuário.</p><div class="actions"><button id="backup">Exportar backup JSON</button><button class="secondary" id="restoreButton">Restaurar backup</button><input id="restore" type="file" accept=".json,application/json" hidden></div><p class="muted" id="backupInfo"></p></section></main><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta name="theme-color" content="#10172d">
+<title>Lacrose FluX • Local Beta</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#e9edff;background:#0b1020;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 85% -10%,#7259ed33,transparent 70%),radial-gradient(700px 500px at -10% 110%,#5ddcb31c,transparent 70%),#0b1020;background-attachment:fixed}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:12px;background:linear-gradient(135deg,#8a72ff,#6248dc);color:#fff;padding:11px 17px;min-height:44px;cursor:pointer;font-weight:650;transition:transform .18s,box-shadow .18s,filter .18s}
+button:hover{transform:translateY(-1px);box-shadow:0 8px 22px #7259ed55;filter:brightness(1.07)}button:active{transform:scale(.97)}
+button.secondary{background:#27314e}button.danger{background:#823d55}button.mini{padding:7px 11px;min-height:36px;font-size:13px}
+button:disabled{opacity:.45}:focus-visible{outline:2px solid #a996ff;outline-offset:2px}
+a{color:inherit}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+aside{background:#111932e8;border-right:1px solid #28324e;padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;z-index:3}
+.brand{display:flex;align-items:center;gap:11px;padding:0 6px 20px}.brand img{width:46px;height:46px;border-radius:12px;background:#fff;object-fit:contain}
+.brand strong{font-size:22px;display:block}.brand span{color:#aeb9d6;font-size:11px}
+nav{display:flex;flex-direction:column;gap:4px}
+nav a{display:flex;align-items:center;gap:12px;text-decoration:none;color:#aeb9d6;padding:12px;border-radius:12px;transition:background .2s,color .2s}
+nav a:hover{background:#1c2644}nav a.on{background:linear-gradient(135deg,#7259ed,#5a43cc);color:#fff;box-shadow:0 8px 24px #7259ed44}
+nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.local{margin-top:auto;font-size:11px;color:#8f9bbd;padding:0 6px}
+main{padding:clamp(14px,2.4vw,34px);min-width:0;padding-bottom:40px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(24px,2.6vw,34px);margin:0;letter-spacing:-.02em}h2{font-size:16px;margin:0 0 14px}
+.muted{color:#aeb9d6;font-size:13px}.green{color:#5ddcb3}.red{color:#ff9caa}.warn{color:#ffd479}
+.notice{padding:11px 15px;border-radius:12px;background:#283550;color:#dbe5ff;margin-bottom:16px;font-size:13px}.notice.error{background:#5b2739}
+#view{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.card{grid-column:span 12;background:linear-gradient(160deg,#18223f,#131b33);border:1px solid #293452;border-radius:18px;padding:20px;box-shadow:0 14px 40px #05081455;min-width:0;transition:border-color .25s,transform .25s}
+.card:hover{border-color:#4a3fa0}
+.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}
+.number{font-size:clamp(21px,2vw,30px);font-weight:750;margin-top:8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hero{display:flex;gap:26px;align-items:center;flex-wrap:wrap;background:linear-gradient(130deg,#2a1f66,#17203c 62%)}
+.hero>div{min-width:0;flex:1 1 240px}.hero>svg{width:170px;height:170px;flex:none;margin:auto}
+.hero .number{font-size:clamp(34px,4.4vw,56px)}
+.bar{height:10px;border-radius:20px;background:#0d152a;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#7259ed,#5ddcb3);border-radius:20px}.bar.over i{background:#e0607c}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.row.start{justify-content:flex-start}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+label{display:flex;flex-direction:column;gap:7px;color:#c4cce1;font-size:13px;min-width:0}label.wide{grid-column:1/-1}
+input,select{width:100%;border:1px solid #344262;border-radius:10px;background:#0d152a;color:#f3f5ff;padding:11px 12px;min-height:44px;font-size:16px}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:#7259ed;flex:none}
+.months{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.month{background:#0f1730;border:1px solid #293452;border-radius:14px;padding:14px}
+.tag{font-size:11px;font-weight:700;border:1px solid currentColor;border-radius:20px;padding:2px 9px}
+.li{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid #2a3450}
+.li>div:first-child{min-width:0;overflow-wrap:anywhere}.li b.green,.li b.red{white-space:nowrap}
+@media(max-width:520px){.li{flex-wrap:wrap}.li>.row{width:100%;justify-content:flex-end}.li>.row b{margin-right:auto}}
+.chart svg{width:100%;height:auto;display:block}
+.donut{width:190px;height:190px;border-radius:50%;position:relative;margin:auto}
+.donut:after{content:attr(data-total);position:absolute;inset:24%;border-radius:50%;background:#151e38;display:grid;place-items:center;font-size:13px;font-weight:700;text-align:center}
+.split{display:flex;gap:22px;flex-wrap:wrap;align-items:center}.split>.legend{flex:1 1 220px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:8px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid #2a3450;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:#aeb9d6;font-weight:500}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#e9edff;color:#0b1020;padding:10px 18px;border-radius:12px;font-size:14px;font-weight:600;z-index:9;width:max-content;max-width:92vw;animation:rise .3s both}#toast:empty{display:none}
+@keyframes rise{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+@keyframes grow{from{transform:scaleY(0)}}@keyframes fill{from{width:0}}@keyframes draw{from{stroke-dasharray:0 999}}@keyframes dash{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes spin{from{transform:rotate(-90deg) scale(.8);opacity:0}}
+.in>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}.in>:nth-child(2){animation-delay:.05s}.in>:nth-child(3){animation-delay:.1s}.in>:nth-child(4){animation-delay:.15s}.in>:nth-child(5){animation-delay:.2s}.in>:nth-child(n+6){animation-delay:.25s}
+.in .bar i{animation:fill .9s .2s both}.in .col{transform-box:fill-box;transform-origin:bottom;animation:grow .8s .2s both}.in .ring{animation:draw 1.2s .2s both}.in .line{stroke-dasharray:1;animation:dash 1.2s .4s both}.in .donut{animation:spin .8s .2s both}
+@media(max-width:1180px){.s3{grid-column:span 6}.s4,.s5,.s6,.s7,.s8{grid-column:span 12}}
+@media(max-width:860px){.app{display:block}aside{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid #28324e}
+.brand,.local{display:none}nav{flex-direction:row}nav a{flex:1;min-width:0;flex-direction:column;gap:3px;padding:7px 0;font-size:10.5px}
+main{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:110px}}
+@media(max-width:520px){.s3{grid-column:span 12}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{aside,form,button,.notice,#toast{display:none!important}.app{display:block}body{background:#fff}.card{break-inside:avoid;background:#fff;color:#000;box-shadow:none}.muted,th,label{color:#333}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+<div class="brand"><img src="icon-192.png" alt="Lacrose Tecnologia"><div><strong>FluX</strong><span>by Lacrose Tecnologia</span></div></div>
+<nav id="nav" aria-label="Seções"></nav>
+<div class="local">LOCAL BETA 03<br>Dados somente neste navegador. Sem banco ou nuvem.</div>
+</aside>
+<main>
+<div class="top"><div><h1 id="title">Seu dinheiro, sob controle.</h1><div class="muted" id="subtitle">FluX by Lacrose Tecnologia</div></div>
+<label id="periodBox">Período<select id="period"></select></label></div>
+<div id="notice" class="notice" role="status">Inicializando armazenamento local...</div>
+<div id="view"></div>
+</main>
+</div>
+<input id="restore" type="file" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
