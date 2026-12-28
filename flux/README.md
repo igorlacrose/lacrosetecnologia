@@ -1,6 +1,8 @@
-# Lacrose FluX — Local Beta 03
+# Lacrose FluX — Local Beta 05
 
 PWA de controle financeiro local, em `/flux/`. Sem login, sem nuvem, sem chamadas de rede (`connect-src 'none'`).
+
+Rodapé do menu com link para lacrosetecnologia.com.br; `stretch.js` faz o efeito elástico nas bordas da rolagem (desligado com "reduzir movimento"). Ícone e rodapé usam a logo A da Lacrose Tecnologia.
 
 ## Funções
 Painel, meta de economia 2027 (meta fixa, aportes, retirada de emergência, estimativa de rendimento),
