@@ -16,7 +16,7 @@ const CHAVES={geral:'receita faturamento grafico saude atencao atraso indicadore
   fontes:'integracoes asaas banco configuracao',flux:'financas assinatura pix produto'};
 
 let user=null,factorId=null,challengeId=null,ultimaAcao=0,relogio=null;
-let dados={flux:null,erro:'',despesas:null,erroDespesas:'',fichas:null},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
+let dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:[],catalogo:[]},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
 let oculto=false;
 try{oculto=localStorage.getItem('lkz-adm-ocultar-valores')==='1'}catch{/* preferência opcional */}
 
@@ -41,15 +41,29 @@ const pct=v=>v===null?'sem dados':(v*100).toLocaleString('pt-BR',{maximumFractio
 const dataBR=d=>!d?'—':d.startsWith('2099')?'sem prazo':d.split('-').reverse().join('/');
 const semAcento=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const selo=(c,t)=>h('span',{class:'badge '+c},t);
-const ficha_=email=>(email&&dados.fichas?.find(x=>x.email===email.toLowerCase()))||null;
-const clientes=()=>(dados.flux?.clientes||[]).map(c=>{const f=ficha_(c.email);return{...c,nome:f?.nome||c.nome,telefone:f?.telefone||'',observacao:f?.observacao||''}});
+const FLUX='LKZ_FLUX';
+const nomeSistema=c=>c===FLUX?'LKZ FluX':dados.catalogo.find(p=>p.code===c)?.name.split(' — ')[0]||c;
+const reais=cents=>brl(cents===null?null:cents/100);
+function clientes(){
+  const contas=new Map((dados.flux?.clientes||[]).filter(c=>c.email).map(c=>[c.email.toLowerCase(),c]));
+  const minutas=new Map(dados.minutas.map(m=>[m.contact_id,m]));
+  const linha=(k,conta)=>{
+    const m=k&&minutas.get(k.id),sistemas=[...(m?.product_codes||[])];
+    if(conta&&!sistemas.includes(FLUX))sistemas.unshift(FLUX);
+    return{...(conta||{assinatura:null,valido_ate:null,situacao:'sem_flux'}),contato:k,conta:conta||null,
+      nome:k?.person_name||k?.company_name||conta?.nome||'',empresa:k?.company_name||'',email:k?.email||conta?.email||'',telefone:k?.phone||'',
+      sistemas,mensal:m?m.total_monthly_cents:0,anual:m?m.total_yearly_cents:0};
+  };
+  const linhas=(dados.cadastro||[]).map(k=>{const e=(k.email||'').toLowerCase(),conta=contas.get(e);if(conta)contas.delete(e);return linha(k,conta)});
+  return [...linhas,...[...contas.values()].map(c=>linha(null,c)),...(dados.flux?.clientes||[]).filter(c=>!c.email).map(c=>linha(null,c))];
+}
 const lista=()=>C.meses(hoje(),periodo);
 const temHistorico=()=>Array.isArray(dados.flux?.financeiro?.historico);
 
 /* ---------- login, MFA e inatividade ---------- */
 function mostrarLogin(texto){
   user=null;carga++;clearTimeout(relogio);
-  dados={flux:null,erro:'',despesas:null,erroDespesas:'',fichas:null};filtro='';chip='todos';
+  dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:[],catalogo:[]};filtro='';chip='todos';
   if($('dlg').open)$('dlg').close();
   $('dlg').replaceChildren();$('view').replaceChildren();
   $('app').hidden=true;$('mfaScreen').hidden=true;$('auth').hidden=false;
@@ -124,26 +138,33 @@ async function lerDespesas(){
   if(data.length>=1000)throw new Error('lista cortada');
   return data;
 }
-// Lê todas as fichas: uma lista cortada faria o formulário apagar o contato de quem ficou de fora.
-async function lerFichas(){
-  const todas=[];
+// Lê o cadastro inteiro: uma lista cortada faria um cliente existente parecer novo.
+async function lerCadastro(){
+  const todos=[];
   for(let de=0;;de+=500){
-    const {data,error}=await sb.from('central_fichas').select('email,nome,telefone,observacao').order('email').range(de,de+499);
+    const {data,error}=await sb.from('contacts').select('id,company_name,person_name,segment,email,phone,city,state,updated_at').order('created_at',{ascending:false}).range(de,de+499);
     if(error)throw error;
-    todas.push(...data);
-    if(data.length<500)return todas;
+    todos.push(...data);
+    if(data.length<500)return todos;
   }
+}
+async function rpc(nome,args){
+  const {data,error}=await sb.rpc(nome,args);
+  if(error)throw error;
+  return data;
 }
 async function carregar(){
   const minha=++carga;
   $('sub').textContent='Consultando…';
-  const [f,d,fi]=await Promise.allSettled([window.LKZPainelFlux.buscar({sb}),lerDespesas(),lerFichas()]);
+  const [f,d,k,m,cat]=await Promise.allSettled([window.LKZPainelFlux.buscar({sb}),lerDespesas(),lerCadastro(),rpc('lkz_adm_list_contract_drafts'),rpc('lkz_adm_catalog_and_contract',{p_contact:null})]);
   if(minha!==carga||!user)return; // saiu ou pediu outra atualização
   dados.flux=f.status==='fulfilled'?f.value:null;
   dados.erro=f.status==='fulfilled'?'':f.reason.message;
   dados.despesas=d.status==='fulfilled'?d.value:null;
   dados.erroDespesas=d.status==='fulfilled'?'':'O lançamento de despesas ainda não está disponível.';
-  dados.fichas=fi.status==='fulfilled'?fi.value:null;
+  dados.cadastro=k.status==='fulfilled'?k.value:null;
+  dados.minutas=m.status==='fulfilled'&&Array.isArray(m.value)?m.value:[];
+  dados.catalogo=cat.status==='fulfilled'&&Array.isArray(cat.value?.catalog)?cat.value.catalog:[];
   desenhar();
 }
 $('atualizar').onclick=()=>void carregar();
@@ -194,38 +215,44 @@ const FILTROS={todos:['Todos',()=>true],pagantes:['Pagantes',c=>c.assinatura!=='
   vencidos:['Vencidos',c=>c.situacao==='vencido'],bloqueados:['Bloqueados',c=>c.situacao==='bloqueado']};
 function visiveis(){
   const termos=semAcento(filtro).split(/\s+/).filter(Boolean);
-  return clientes().map((c,i)=>[c,i]).filter(([c])=>{const alvo=semAcento([c.nome,c.email,c.telefone,PLANOS[c.assinatura],SITUACOES[c.situacao]?.[1]].join(' '));
+  return clientes().map((c,i)=>[c,i]).filter(([c])=>{const alvo=semAcento([c.nome,c.empresa,c.email,c.telefone,...c.sistemas.map(nomeSistema),PLANOS[c.assinatura],SITUACOES[c.situacao]?.[1]].join(' '));
     return FILTROS[chip][1](c)&&termos.every(t=>alvo.includes(t))});
 }
 function exportar(){
   // Aspas em tudo e apóstrofo no início de fórmula: a planilha não executa o que veio de um cadastro.
   const cel=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
-  const linhas=[['Nome','E-mail','Telefone','Assinatura','Válido até','Situação'],...visiveis().map(([c])=>[c.nome,c.email,c.telefone,PLANOS[c.assinatura]||c.assinatura,dataBR(c.valido_ate),SITUACOES[c.situacao]?.[1]||c.situacao])];
+  const num=c=>(c/100).toFixed(2).replace('.',',');
+  const linhas=[['Nome','Empresa','E-mail','Telefone','Sistemas','Mensal','Anual','FluX','Válido até','Situação FluX'],...visiveis().map(([c])=>[c.nome,c.empresa,c.email,c.telefone,c.sistemas.map(nomeSistema).join(', '),num(c.mensal),num(c.anual),PLANOS[c.assinatura]||'',c.conta?dataBR(c.valido_ate):'',SITUACOES[c.situacao]?.[1]||''])];
   const url=URL.createObjectURL(new Blob(['\ufeff'+linhas.map(l=>l.map(cel).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  h('a',{href:url,download:'clientes-flux-'+hoje()+'.csv'}).click();
+  h('a',{href:url,download:'clientes-'+hoje()+'.csv'}).click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function tabelaClientes(){
   const l=visiveis();
   return h('tbody',{id:'tb'},l.length?l.map(([c,i])=>{
-    const sit=SITUACOES[c.situacao]||['nd',c.situacao];
-    return h('tr',{'data-cli':i,onclick:()=>ficha(i)},h('td',{},h('button',{class:'linkb',type:'button'},c.nome||c.email||'Sem e-mail'),h('br'),h('span',{class:'note'},c.email||'')),
-      h('td',{},PLANOS[c.assinatura]||c.assinatura),h('td',{class:'n'},dataBR(c.valido_ate)),h('td',{},selo(sit[0],sit[1])));
-  }):h('tr',{},h('td',{colSpan:4},dados.flux?'Nenhum cliente encontrado.':'Sem dados.')));
+    const sit=c.conta?SITUACOES[c.situacao]||['nd',c.situacao]:null;
+    return h('tr',{'data-cli':i,onclick:()=>ficha(i)},h('td',{},h('button',{class:'linkb',type:'button'},c.nome||c.email||'Sem nome'),h('br'),h('span',{class:'note'},c.email||c.telefone||'')),
+      h('td',{},c.sistemas.length?c.sistemas.map(nomeSistema).join(', '):'—'),
+      h('td',{class:'n'},c.mensal?reais(c.mensal):c.anual?reais(c.anual)+'/ano':'—'),
+      h('td',{},sit?[selo(sit[0],sit[1]),' ',h('span',{class:'note'},c.assinatura==='cortesia'?'cortesia':'até '+dataBR(c.valido_ate))]:'—'));
+  }):h('tr',{},h('td',{colSpan:4},dados.cadastro||dados.flux?'Nenhum cliente encontrado.':'Sem dados.')));
 }
 function quadroClientes(){
   const chips=h('div',{class:'seg chips',role:'group','aria-label':'Filtro rápido'},Object.entries(FILTROS).map(([k,[r]])=>h('button',{type:'button','aria-pressed':String(chip===k),onclick:()=>{chip=k;desenhar()}},r)));
-  const busca=h('input',{class:'campo',type:'search',placeholder:'Nome, e-mail, telefone ou plano',value:filtro,autocomplete:'off','aria-label':'Filtrar clientes',
+  const busca=h('input',{class:'campo',type:'search',placeholder:'Nome, e-mail, telefone ou sistema',value:filtro,autocomplete:'off','aria-label':'Filtrar clientes',
     oninput:e=>{filtro=e.target.value;$('tb').replaceWith(tabelaClientes())}});
-  return h('div',{class:'card'},h('div',{class:'bar-cli'},busca,h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV'),h('button',{class:'prim',type:'button',onclick:()=>formulario()},'+ Cadastrar cliente')),chips,
-    h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:560px'},
-      h('thead',{},h('tr',{},h('th',{},'Cliente'),h('th',{},'Assinatura'),h('th',{class:'n'},'Válido até'),h('th',{},'Situação'))),tabelaClientes())));
+  return h('div',{class:'card'},h('div',{class:'bar-cli'},busca,h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV'),h('button',{class:'prim',type:'button',disabled:!dados.cadastro,onclick:()=>editor()},'+ Cadastrar cliente')),chips,
+    dados.cadastro?null:h('p',{class:'aviso'},'O cadastro não pôde ser lido agora. Atualize antes de cadastrar.'),
+    h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:640px'},
+      h('thead',{},h('tr',{},h('th',{},'Cliente'),h('th',{},'Sistemas'),h('th',{class:'n'},'Valor mensal'),h('th',{},'Acesso FluX'))),tabelaClientes())));
 }
 function telaClientes(){
   const l=clientes(),n=f=>dados.flux?String(l.filter(f).length):'sem dados';
-  return [h('div',{class:'grid kpis'},cartao('Clientes',n(()=>true),dados.flux?dados.flux.contas+' conta(s) criada(s)':'—'),
-    cartao('Pagantes ativos',n(c=>c.situacao==='ativo'&&c.assinatura!=='cortesia'),'assinatura em dia'),
-    cartao('Cortesias',n(c=>c.assinatura==='cortesia'),'sem cobrança'),cartao('Vencidos',n(c=>c.situacao==='vencido'),'precisam renovar')),quadroClientes()];
+  const contratado=dados.cadastro?Math.round(dados.minutas.reduce((a,m)=>a+m.total_monthly_cents+m.total_yearly_cents/12,0)):null;
+  return [h('div',{class:'grid kpis'},cartao('Clientes',dados.cadastro||dados.flux?String(l.length):'sem dados',dados.flux?dados.flux.contas+' conta(s) no FluX':'—'),
+    cartao('Mensalidade contratada',reais(contratado),'registrada no cadastro, não é recebimento'),
+    cartao('Pagantes FluX',n(c=>c.situacao==='ativo'&&c.assinatura!=='cortesia'),'assinatura em dia'),
+    cartao('Cortesias FluX',n(c=>c.assinatura==='cortesia'),'sem cobrança no Asaas')),quadroClientes()];
 }
 function tabelaDre(){
   const t=C.dre(dados.flux,dados.despesas,lista());
@@ -261,7 +288,7 @@ const atalho=(destino,titulo,texto)=>h('button',{class:'op',type:'button',onclic
 function telaFontes(){
   const f=dados.flux?.financeiro;
   const linhas=[['Clientes e validade','Banco do FluX, pelo servidor',dados.flux?'Ligado':'Falhou'],['Recebimentos do mês','Asaas (somente leitura)',f?.estado==='ok'?'Ligado':'Indisponível'],
-    ['Histórico de 12 meses','Asaas (somente leitura)',temHistorico()?'Ligado':'Aguarda atualização do servidor'],['Despesas e impostos','Lançamento neste painel',dados.despesas?'Ligado':'Aguarda ativação'],['Telefone e observações','Banco do LKZ ADM',dados.fichas?'Ligado':'Aguarda ativação']];
+    ['Histórico de 12 meses','Asaas (somente leitura)',temHistorico()?'Ligado':'Aguarda atualização do servidor'],['Despesas e impostos','Lançamento neste painel',dados.despesas?'Ligado':'Aguarda ativação'],['Cadastro, sistemas e valores','Banco do LKZ ADM',dados.cadastro?'Ligado':'Falhou']];
   return h('div',{class:'card'},h('h3',{},'De onde vêm os números'),h('div',{class:'scroll'},h('table',{class:'esq'},h('thead',{},h('tr',{},h('th',{},'Dado'),h('th',{},'Fonte'),h('th',{},'Situação'))),
     h('tbody',{},linhas.map(l=>h('tr',{},l.map(x=>h('td',{},x))))))),h('p',{class:'note'},'O painel não transfere, não paga, não saca e não estorna.'));
 }
@@ -288,70 +315,138 @@ function historico(c){
   return h('div',{class:'scroll'},h('table',{class:'esq'},h('thead',{},h('tr',{},h('th',{},'Vencimento'),h('th',{},'Pago em'),h('th',{class:'n'},'Valor'),h('th',{},'Situação'))),
     h('tbody',{},c.pagamentos.map(p=>{const s=PAGTO[p.situacao]||PAGTO.outro;return h('tr',{},h('td',{},dataBR(p.vencimento)),h('td',{},dataBR(p.pago_em)),h('td',{class:'n'},brl(p.valor)),h('td',{},selo(s[0],s[1])))}))));
 }
-function contato(c){
-  if(!c.email)return null;
-  if(!dados.fichas)return h('p',{class:'note'},'Telefone e observações ficam disponíveis depois da ativação no banco.');
-  const nome=h('input',{class:'campo',maxLength:120,value:c.nome||'',autocomplete:'off'});
-  const tel=h('input',{class:'campo',type:'tel',maxLength:32,pattern:'[+0-9\\(\\). \\-]*',value:c.telefone,autocomplete:'off'});
-  const obs=h('textarea',{class:'campo',maxLength:1000,rows:3,value:c.observacao});
-  const aviso=h('span',{class:'note',role:'status'}),salvar=h('button',{class:'btn'},'Salvar contato');
-  return h('form',{onsubmit:async e=>{
-    e.preventDefault();salvar.disabled=true;aviso.textContent='Salvando…';
-    const {error}=await sb.from('central_fichas').upsert({email:c.email.toLowerCase(),nome:nome.value.trim()||null,telefone:tel.value.trim()||null,observacao:obs.value.trim()||null,atualizado_por:user.id,atualizado_em:new Date().toISOString()});
-    salvar.disabled=false;
-    if(error){aviso.textContent='Não foi possível salvar.';return}
-    aviso.textContent='Salvo.';await carregar();
-  }},h('div',{class:'f2'},h('label',{},'Nome',nome),h('label',{},'Telefone (com DDD)',tel)),h('label',{},'Observações',obs),h('div',{class:'acoes'},aviso,salvar));
-}
 function validade(c){
-  if(c.assinatura!=='cortesia'||!c.email||c.situacao!=='ativo')return null;
-  const fim=h('input',{class:'campo',type:'date',min:hoje(),max:'2099-12-31',value:c.valido_ate?.startsWith('2099')?'':c.valido_ate||'','aria-label':'Nova validade'});
+  const email=c.conta?.email;
+  if(!email||c.assinatura!=='cortesia'||c.situacao==='bloqueado')return null;
+  const fim=h('input',{class:'campo',type:'date',min:hoje(),max:'2099-12-31',value:c.valido_ate?.startsWith('2099')||c.valido_ate<hoje()?'':c.valido_ate||'','aria-label':'Nova validade'});
   return h('div',{class:'bar-cli'},fim,h('button',{class:'btn',type:'button',onclick:e=>{
     const ate=fim.value||null;
-    if(window.confirm('Alterar a cortesia de '+c.email+(ate?' para até '+dataBR(ate):' para sem prazo')+'? O cliente recebe um novo e-mail de acesso.'))
-      void agir({acao:'cortesia',nome:(c.nome&&c.nome.length>=3)?c.nome:c.email,email:c.email,ate},c.nome||c.email,'Validade atualizada.',e.target);
+    if(window.confirm('Alterar a cortesia de '+email+(ate?' para até '+dataBR(ate):' para sem prazo')+'? O cliente recebe um novo e-mail de acesso.'))
+      void agir({acao:'cortesia',nome:c.nome.length>=3?c.nome:email,email,ate},c.nome||email,'Validade atualizada.',e.target);
   }},'Alterar validade'));
 }
-function ficha(i){
-  const c=clientes()[i];if(!c)return;
-  const sit=SITUACOES[c.situacao]||['nd',c.situacao],cortesia=c.assinatura==='cortesia',bloqueado=c.situacao==='bloqueado';
-  const linha=(r,v)=>h('tr',{},h('th',{},r),h('td',{},v));
-  const acoes=[btnFechar()];
-  const fone=c.telefone.replace(/\D/g,'');
+function acoesAcesso(c){
+  const nome=c.nome||c.email,cortesia=c.assinatura==='cortesia',bloqueado=c.situacao==='bloqueado',acoes=[];
+  const fone=(c.telefone||'').replace(/\D/g,'');
   if(fone.length>=10)acoes.push(h('a',{class:'btn',href:'https://wa.me/'+(fone.length<=11?'55':'')+fone,target:'_blank',rel:'noopener noreferrer'},'WhatsApp'));
   if(c.email)acoes.push(h('a',{class:'btn',href:'mailto:'+encodeURIComponent(c.email)},'E-mail'));
-  if(c.email&&!bloqueado)acoes.push(h('button',{class:'btn',type:'button',onclick:e=>{if(window.confirm('Enviar um novo link de senha para '+c.email+'?'))void agir({acao:'reenviar',email:c.email},c.nome||c.email,'Feito.',e.target)}},'Reenviar link de senha'));
+  const email=c.conta?.email;
+  if(!email)return acoes;
+  if(!bloqueado)acoes.push(h('button',{class:'btn',type:'button',onclick:e=>{if(window.confirm('Enviar um novo link de senha para '+email+'?'))void agir({acao:'reenviar',email},nome,'Feito.',e.target)}},'Reenviar link de senha'));
   if(!cortesia&&c.situacao==='vencido')acoes.push(h('button',{class:'btn',type:'button',onclick:e=>copiar(e.target)},'Copiar link de assinatura'));
-  if(c.email&&cortesia)acoes.push(h('button',{class:'prim',type:'button',onclick:e=>{
-    if(bloqueado||c.situacao==='vencido'){formulario(c);return}
-    if(window.confirm('Bloquear a cortesia de '+c.email+'? Os dados do cliente não são apagados.'))void agir({acao:'revogar',email:c.email},c.nome||c.email,'Cortesia bloqueada.',e.target);
-  }},bloqueado||c.situacao==='vencido'?'Liberar acesso':'Bloquear acesso'));
-  abrirDlg(h('h2',{},c.nome||c.email||'Cliente'),h('p',{class:'note'},c.email||''),h('div',{class:'scroll'},h('table',{class:'esq'},h('tbody',{},
-    linha('Produto','LKZ FluX'),linha('Assinatura',PLANOS[c.assinatura]||c.assinatura),linha('Válido até',dataBR(c.valido_ate)),linha('Situação',selo(sit[0],sit[1]))))),
-    validade(c),h('h3',{},'Pagamentos'),historico(c),h('h3',{},'Contato'),contato(c),
-    bloqueado||cortesia?null:h('p',{class:'note'},'Assinatura paga: o bloqueio não é feito por aqui.'),h('div',{class:'acoes'},acoes));
+  if(cortesia&&c.situacao==='ativo')acoes.push(h('button',{class:'btn',type:'button',onclick:e=>{
+    if(window.confirm('Bloquear a cortesia de '+email+'? Os dados do cliente não são apagados.'))void agir({acao:'revogar',email},nome,'Cortesia bloqueada.',e.target);
+  }},'Bloquear acesso'));
+  return acoes;
 }
-function formulario(c){
-  const atual=c&&c.email?c:null;
-  const tipo=h('select',{class:'campo','aria-label':'Tipo de acesso'},h('option',{value:'cortesia'},'Cortesia (sem cobrança)'),h('option',{value:'pago'},'Assinatura paga'));
-  const nome=h('input',{class:'campo',required:true,maxLength:120,autocomplete:'off',value:atual?.nome||''});
-  const email=h('input',{class:'campo',type:'email',required:true,maxLength:200,autocomplete:'off',value:atual?.email||'',readOnly:Boolean(atual)});
-  const prazo=h('select',{class:'campo'},h('option',{value:''},'Sem prazo'),h('option',{value:'30'},'30 dias'),h('option',{value:'365'},'1 ano'));
-  const cortesia=h('div',{},h('div',{class:'f2'},h('label',{},'Nome do cliente',nome),h('label',{},'E-mail (será o usuário)',email),h('label',{},'Validade',prazo)),
-    h('p',{class:'aviso'},'O cliente recebe um e-mail com o link e cria a própria senha.'));
-  const link=h('input',{class:'campo',readOnly:true,value:URL_ASSINAR,'aria-label':'Link de assinatura'});
-  const pago=h('div',{hidden:true},h('p',{class:'aviso'},'Mensal R$ 9,90 ou anual R$ 99,00, por Pix. Envie o link: o acesso libera sozinho após o pagamento.'),link,
-    h('div',{class:'acoes'},h('button',{class:'prim',type:'button',onclick:e=>copiar(e.target)},'Copiar link')));
-  const salvar=h('button',{class:'prim'},'Liberar acesso');
-  tipo.onchange=()=>{const p=tipo.value==='pago';pago.hidden=!p;cortesia.hidden=p;salvar.hidden=p;nome.required=email.required=!p};
-  abrirDlg(h('h2',{},'Cadastrar cliente · LKZ FluX'),h('form',{onsubmit:e=>{
+const centavos=t=>{
+  const v=String(t).trim();
+  if(!v)return 0;
+  if(!/^\d{1,6}([.,]\d{1,2})?$/.test(v))throw new Error('Valor inválido. Use o formato 149,90.');
+  return Math.round(Number(v.replace(',','.'))*100);
+};
+const texto=c=>c?(c/100).toFixed(2).replace('.',','):'';
+const fluxLiberado=c=>Boolean(c?.conta&&c.situacao==='ativo');
+function ficha(i){const c=clientes()[i];if(c)void editor(c)}
+async function editor(c){
+  if(!c&&!dados.cadastro)return;
+  let k=c?.contato||null,contrato={version:0,items:[]},catalogo=dados.catalogo,pronto=false,pedido=crypto.randomUUID(),id=crypto.randomUUID(),salvando=false;
+  const campo=(valor,extra)=>h('input',{class:'campo',autocomplete:'off',maxLength:120,value:valor||'',...extra});
+  const f={nome:campo(k?.person_name||(!k&&c?.conta?.nome)||''),empresa:campo(k?.company_name),email:campo(k?.email||c?.conta?.email,{type:'email',maxLength:200}),
+    telefone:campo(k?.phone,{type:'tel',maxLength:32}),segmento:campo(k?.segment,{maxLength:100}),cidade:campo(k?.city,{maxLength:100}),uf:campo(k?.state,{maxLength:2})};
+  const caixa=h('div',{class:'sistemas'},h('p',{class:'note'},'Carregando sistemas…'));
+  const acesso=h('div',{class:'liberar',hidden:true}),aviso=h('p',{class:'down',role:'alert'}),salvar=h('button',{class:'prim',disabled:true},k?'Salvar alterações':'Cadastrar');
+  const liberar=h('input',{type:'checkbox'}),ate=h('input',{class:'campo',type:'date',min:hoje(),max:'2099-12-31','aria-label':'Validade do acesso'});
+  const escolhas=new Map();
+  const temFlux=()=>Boolean(escolhas.get(FLUX)?.marca.checked);
+  function pintarAcesso(){
+    acesso.hidden=!temFlux();
+    if(fluxLiberado(c)){acesso.replaceChildren(h('p',{class:'note'},'Acesso ao FluX já liberado até '+dataBR(c.valido_ate)+' ('+(PLANOS[c.assinatura]||c.assinatura)+').'));return}
+    acesso.replaceChildren(h('label',{class:'marca'},liberar,'Liberar o acesso ao LKZ FluX agora'),h('label',{},'Validade (vazio = sem prazo)',ate),
+      h('p',{class:'note'},'O cliente recebe um e-mail e cria a própria senha. Entra como cortesia no FluX: o painel não cria cobrança no Asaas.'));
+  }
+  function pintarSistemas(){
+    const itens=catalogo.filter(p=>p.selectable||contrato.items.some(x=>x.code===p.code));
+    // O FluX sempre aparece; sem ele no catálogo, dá para liberar o acesso, mas não guardar o valor.
+    if(!itens.some(p=>p.code===FLUX))itens.unshift({code:FLUX,name:'LKZ FluX',foraDoCatalogo:true});
+    escolhas.clear();
+    caixa.replaceChildren(...itens.map(p=>{
+      const atual=contrato.items.find(x=>x.code===p.code);
+      const marca=h('input',{type:'checkbox',checked:Boolean(atual)||(p.code===FLUX&&Boolean(c?.conta))});
+      const valor=h('input',{class:'campo',inputMode:'decimal',maxLength:9,placeholder:p.code===FLUX?'9,90':'0,00',value:texto(atual?.recurring_cents),'aria-label':'Valor da assinatura de '+p.name});
+      const ciclo=h('select',{class:'campo','aria-label':'Periodicidade de '+p.name},h('option',{value:'monthly'},'por mês'),h('option',{value:'yearly'},'por ano'));
+      ciclo.value=atual?.billing_interval==='yearly'?'yearly':'monthly';
+      const implantacao=h('input',{class:'campo',inputMode:'decimal',maxLength:9,placeholder:'0,00',value:texto(atual?.setup_cents),'aria-label':'Implantação de '+p.name});
+      const detalhes=h('div',{class:'valores',hidden:!marca.checked},p.foraDoCatalogo?h('p',{class:'note'},'O valor do FluX passa a ser guardado depois da ativação no banco.')
+        :[h('label',{},'Assinatura (R$)',valor),h('label',{},'Cobrança',ciclo),h('label',{},'Implantação (R$)',implantacao)]);
+      marca.onchange=()=>{detalhes.hidden=!marca.checked;if(p.code===FLUX){liberar.checked=marca.checked&&!fluxLiberado(c);pintarAcesso()}};
+      escolhas.set(p.code,{marca,valor,ciclo,implantacao,atual,fora:p.foraDoCatalogo});
+      return h('div',{class:'sistema'},h('label',{class:'marca'},marca,p.name),detalhes);
+    }));
+    pintarAcesso();
+  }
+  async function gravar(){
+    const nome=f.nome.value.trim(),empresa=f.empresa.value.trim(),email=f.email.value.trim().toLowerCase(),uf=f.uf.value.trim().toUpperCase();
+    if(nome.length<2&&empresa.length<2)throw new Error('Informe o nome ou a empresa.');
+    const quer=temFlux()&&liberar.checked&&!fluxLiberado(c);
+    if(quer&&(!email||(nome||empresa).length<3))throw new Error('Para liberar o FluX, informe o e-mail e um nome com 3 letras ou mais.');
+    const items=[...escolhas].filter(([,x])=>x.marca.checked&&!x.fora).map(([code,x])=>{
+      const recorrente=centavos(x.valor.value);
+      return{code,setup_cents:centavos(x.implantacao.value),recurring_cents:recorrente,
+        billing_interval:recorrente?x.ciclo.value:x.atual&&x.atual.billing_interval!=='none'?x.ciclo.value:'none'};
+    });
+    if(!k){
+      const fone=f.telefone.value.replace(/\D/g,''),igual=dados.cadastro.find(o=>(email&&o.email?.toLowerCase()===email)||(fone&&o.phone?.replace(/\D/g,'')===fone));
+      if(igual&&!window.confirm('Já existe cadastro com o mesmo e-mail ou telefone: '+(igual.person_name||igual.company_name)+'. Criar outro mesmo assim?'))return null;
+    }
+    if(quer&&!window.confirm('Salvar e liberar o LKZ FluX para '+email+(ate.value?' até '+dataBR(ate.value):' sem prazo')+'?'))return null;
+    const corpo={p_company:empresa,p_name:nome,p_segment:f.segmento.value.trim(),p_email:email,p_phone:f.telefone.value.trim(),p_city:f.cidade.value.trim(),p_state:uf};
+    const salvo=k?await rpc('lkz_adm_edit_client_with_draft',{p_id:k.id,p_version:k.updated_at,...corpo,p_items:items,p_contract_version:contrato.version,p_request_id:pedido})
+      :await rpc('lkz_adm_create_client_with_draft',{p_id:id,p_conversation:null,p_expected_lead:null,...corpo,p_items:items,p_request_id:pedido});
+    if(!salvo?.id)throw new Error('O servidor não confirmou a gravação.');
+    return{nome:nome||empresa,email,quer};
+  }
+  const form=h('form',{autocomplete:'off',onsubmit:async e=>{
     e.preventDefault();
-    if(tipo.value!=='cortesia')return;
-    const ate=prazo.value?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(Date.now()+Number(prazo.value)*86400000)):null;
-    const quem=email.value.trim();
-    if(!window.confirm('Liberar o LKZ FluX como cortesia para '+quem+(ate?' até '+dataBR(ate):' sem prazo')+'?'))return;
-    void agir({acao:'cortesia',nome:nome.value.trim(),email:quem,ate},quem,'Acesso liberado.',salvar);
-  }},tipo,cortesia,pago,h('div',{class:'acoes'},h('button',{class:'btn',type:'button',onclick:fechar},'Cancelar'),salvar)));
+    if(!pronto||salvando)return;
+    salvando=true;salvar.disabled=true;aviso.textContent='';
+    let r;
+    try{r=await gravar()}
+    catch(err){
+      aviso.textContent=err.code==='40001'?'Este cadastro mudou em outra tela. Feche, atualize e abra de novo.':err.code?'Não foi possível salvar. Confira os campos (código '+err.code+').':err.message;
+      salvando=false;salvar.disabled=false;return;
+    }
+    if(!r){salvando=false;salvar.disabled=false;return}
+    let recado='Cadastro salvo.';
+    if(r.quer){
+      try{
+        const d=await window.LKZAcessos.enviar(sb,{acao:'cortesia',nome:r.nome,email:r.email,ate:ate.value||null});
+        recado+=' Acesso ao FluX liberado.'+(d.email_enviado?' E-mail com o link enviado.':' Atenção: o e-mail não saiu. Use "Reenviar link de senha".');
+      }catch(err){recado+=' Mas o acesso NÃO foi liberado: '+err.message}
+    }
+    resultado(r.nome,recado);
+    await carregar();
+  },oninput:e=>{if(e.target!==ate&&e.target!==liberar)pedido=crypto.randomUUID()}},
+    h('div',{class:'f2'},h('label',{},'Nome',f.nome),h('label',{},'Empresa',f.empresa),h('label',{},'E-mail',f.email),h('label',{},'Telefone (com DDD)',f.telefone),
+      h('label',{},'Segmento',f.segmento),h('label',{},'Cidade',f.cidade),h('label',{},'UF',f.uf)),
+    c?.conta?h('p',{class:'note'},'O login do FluX é '+c.conta.email+'. Mudar o e-mail aqui não muda o login.'):null,
+    h('h3',{},'Sistemas contratados'),h('p',{class:'note'},'Marque um ou mais. O valor fica registrado no ADM; não cria nem altera cobrança no Asaas.'),caixa,acesso,aviso,
+    h('div',{class:'acoes'},h('button',{class:'btn',type:'button',onclick:fechar},'Cancelar'),salvar));
+  abrirDlg(h('h2',{},c?c.nome||c.email||'Cliente':'Cadastrar cliente'),form,
+    c?.conta?h('h3',{},'Pagamentos do FluX'):null,c?.conta?historico(c):null,
+    c?.conta?validade(c):null,c?h('div',{class:'acoes'},acoesAcesso(c)):null);
+  try{
+    const d=await rpc('lkz_adm_catalog_and_contract',{p_contact:k?.id||null});
+    if(!Array.isArray(d?.catalog)||!Array.isArray(d?.contract?.items))throw new Error('resposta incompleta');
+    catalogo=d.catalog;contrato=d.contract;
+  }catch{
+    if(form.isConnected)caixa.replaceChildren(h('p',{class:'down'},'Não foi possível ler os sistemas deste cliente. Feche e tente de novo.'));
+    return;
+  }
+  if(!form.isConnected||!user)return;
+  pintarSistemas();
+  if(!c)liberar.checked=temFlux();
+  pronto=true;salvar.disabled=false;
 }
 
 /* ---------- navegação e desenho ---------- */
