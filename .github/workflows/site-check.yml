@@ -76,6 +76,7 @@ jobs:
         run: |
           node --check admin/painel-flux.js
           node --check admin/comando.js
+          node --check admin/acessos.js
           node --test scripts/test_lkz_painel_flux.mjs
 
       - name: Testar regressões do LKZ ADM

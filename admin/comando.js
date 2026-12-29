@@ -191,7 +191,7 @@ async function montarConsolidado({target,sb,crm,abrir}){
 const TITULOS={
   dre:['DRE gerencial','Visão de gestão do mês atual. Não substitui a contabilidade.'],
   relatorios:['Relatórios','Resumos prontos para consultar, imprimir ou salvar em PDF.'],
-  assinantes:['Clientes por produto','Assinantes das operações ligadas, somente leitura.'],
+  assinantes:['Clientes por produto','Assinantes das operações ligadas e liberação de acesso.'],
   fontes:['Fontes de dados','O que está ligado ao painel e o que ainda falta.']
 };
 for(const op of OPERACOES)if(!op.fonte)TITULOS['op_'+op.id]=[op.nome,op.ramo];
@@ -202,7 +202,7 @@ function tabela(cabecalho,linhas,vazio){
   const caixa=node('div','cc-tabela'),t=node('table'),h=node('tr'),corpo=node('tbody'),topo=node('thead');
   for(const x of cabecalho)h.append(node('th','',x));
   topo.append(h);
-  for(const l of linhas){const tr=node('tr',l.classe||'');for(const x of l.celulas||l)tr.append(node('td','',x));corpo.append(tr)}
+  for(const l of linhas){const tr=node('tr',l.classe||'');(l.celulas||l).forEach((x,i)=>{const td=node('td');td.dataset.rotulo=cabecalho[i];if(x&&x.nodeType)td.append(x);else td.textContent=String(x);tr.append(td)});corpo.append(tr)}
   if(!linhas.length){const tr=node('tr'),td=node('td','',vazio);td.colSpan=cabecalho.length;tr.append(td);corpo.append(tr)}
   t.append(topo,corpo);caixa.append(t);return caixa;
 }
@@ -232,25 +232,32 @@ function fontes(flux,erro){
     ['Histórico de 12 meses (gráficos)','Asaas','Ainda não implantado']
   ],'');
 }
-function telaAssinantes(flux){
+function telaAssinantes(flux,acesso){
   const caixa=node('div'),filtro=node('input','cc-filtro');
   filtro.type='search';filtro.placeholder='Filtrar por nome, e-mail, produto, plano ou situação';filtro.setAttribute('aria-label','Filtrar clientes');filtro.autocomplete='off';
-  const linhas=flux.clientes.map(c=>[c.nome||c.email||'Sem e-mail',c.email||'—','LKZ FluX',PLANOS[c.assinatura]||c.assinatura,dataBR(c.valido_ate),SITUACOES[c.situacao]||c.situacao]);
+  const linhas=flux.clientes.map(c=>[c.nome||c.email||'Sem e-mail',c.email||'—','LKZ FluX',PLANOS[c.assinatura]||c.assinatura,dataBR(c.valido_ate),SITUACOES[c.situacao]||c.situacao,...(acesso?[window.LKZAcessos.acoes(c,acesso)]:[])]);
   let lista=node('div');
   const desenhar=()=>{
     const termos=semAcento(filtro.value).split(/\s+/).filter(Boolean);
-    const nova=tabela(['Cliente','E-mail','Produto','Assinatura','Válido até','Situação'],
-      linhas.filter(l=>{const alvo=semAcento(l.join(' '));return termos.every(t=>alvo.includes(t))}),'Nenhum cliente encontrado.');
+    const nova=tabela(['Cliente','E-mail','Produto','Assinatura','Válido até','Situação',...(acesso?['Ações']:[])],
+      linhas.filter(l=>{const alvo=semAcento(l.slice(0,6).join(' '));return termos.every(t=>alvo.includes(t))}),'Nenhum cliente encontrado.');
+      nova.classList.add('cc-pilha');
     lista.replaceWith(nova);lista=nova;
   };
-  filtro.oninput=desenhar;caixa.append(filtro,lista);desenhar();
-  caixa.append(node('p','cc-nota','O valor por assinante ainda não vem da fonte. Cadastro e liberação de acesso entram na próxima etapa. Os cadastros comerciais continuam em CRM › Clientes.'));
+  filtro.oninput=desenhar;
+    if(acesso){
+      caixa.append(window.LKZAcessos.barra(acesso));
+    }
+    caixa.append(filtro,lista);desenhar();
+  caixa.append(node('p','cc-nota','O valor por assinante ainda não vem da fonte. Liberação de acesso: só LKZ FluX por enquanto. Os cadastros comerciais continuam em CRM › Clientes.'));
   return caixa;
 }
-function desenharTela(raiz,tela,flux,erro,abrir,carregando){
+function desenharTela(raiz,tela,flux,erro,abrir,carregando,acesso,recado){
   const partes=[];
   if(erro)partes.push(node('p','cc-aviso cc-erro',erro));
   if(carregando)partes.push(node('p','cc-aviso','Consultando…'));
+    // O resultado da ação aparece mesmo se a lista não puder ser recarregada.
+    if(recado){const r=node('p','cc-aviso',recado);r.setAttribute('role','status');partes.push(r)}
   if(tela==='dre'){
     partes.push(tabela(['Linha','LKZ FluX','Consolidado'],linhasDre(flux),''),
       node('p','cc-nota','Regime de caixa, mês atual, só o FluX. Impostos, custos e despesas ainda não são lançados, por isso não há resultado.'));
@@ -262,7 +269,7 @@ function desenharTela(raiz,tela,flux,erro,abrir,carregando){
       atalho('Situação das fontes','O que está ligado.','fontes',abrir,3));
     partes.push(g,node('p','cc-nota','Abra um relatório e use "Imprimir ou salvar PDF".'));
   }else if(tela==='assinantes'){
-    if(flux)partes.push(telaAssinantes(flux));else if(!carregando)partes.push(node('p','cc-nota','Sem dados.'));
+    if(flux)partes.push(telaAssinantes(flux,acesso));else if(!carregando)partes.push(node('p','cc-nota','Sem dados.'));
   }else if(tela==='fontes'){
     if(!carregando)partes.push(fontes(flux,erro));
   }else{
@@ -276,15 +283,17 @@ function desenharTela(raiz,tela,flux,erro,abrir,carregando){
   }
   raiz.replaceChildren(...partes);
 }
-async function montarTela({target,sb,tela,abrir}){
+async function montarTela({target,sb,tela,abrir,recado}){
   const raiz=node('div','cc');target.replaceChildren(raiz);
   const precisa=['dre','assinantes','fontes'].includes(tela);
-  desenharTela(raiz,tela,null,'',abrir,precisa);
+  desenharTela(raiz,tela,null,'',abrir,precisa,null,recado);
   if(!precisa)return;
   let flux=null,erro='';
   try{flux=await window.LKZPainelFlux.buscar({sb})}catch(e){erro=e.message}
   if(!raiz.isConnected)return;
-  desenharTela(raiz,tela,flux,erro,abrir,false);
+  // Depois de cadastrar, recarrega a lista do servidor e mostra o resultado.
+    const acesso=window.LKZAcessos?{sb,recarregar:texto=>{if(raiz.isConnected)montarTela({target,sb,tela,abrir,recado:texto})}}:null;
+    desenharTela(raiz,tela,flux,erro,abrir,false,acesso,recado);
 }
 window.LKZComando={montarConsolidado,montarTela,procurar,titulos:TITULOS,tem:v=>Object.hasOwn(TITULOS,v),linhasDre};
 })();
