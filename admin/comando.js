@@ -246,17 +246,18 @@ function telaAssinantes(flux,acesso){
   };
   filtro.oninput=desenhar;
     if(acesso){
-      if(acesso.recado){const r=node('p','cc-aviso',acesso.recado);r.setAttribute('role','status');caixa.append(r)}
       caixa.append(window.LKZAcessos.barra(acesso));
     }
     caixa.append(filtro,lista);desenhar();
   caixa.append(node('p','cc-nota','O valor por assinante ainda não vem da fonte. Liberação de acesso: só LKZ FluX por enquanto. Os cadastros comerciais continuam em CRM › Clientes.'));
   return caixa;
 }
-function desenharTela(raiz,tela,flux,erro,abrir,carregando,acesso){
+function desenharTela(raiz,tela,flux,erro,abrir,carregando,acesso,recado){
   const partes=[];
   if(erro)partes.push(node('p','cc-aviso cc-erro',erro));
   if(carregando)partes.push(node('p','cc-aviso','Consultando…'));
+    // O resultado da ação aparece mesmo se a lista não puder ser recarregada.
+    if(recado){const r=node('p','cc-aviso',recado);r.setAttribute('role','status');partes.push(r)}
   if(tela==='dre'){
     partes.push(tabela(['Linha','LKZ FluX','Consolidado'],linhasDre(flux),''),
       node('p','cc-nota','Regime de caixa, mês atual, só o FluX. Impostos, custos e despesas ainda não são lançados, por isso não há resultado.'));
@@ -285,14 +286,14 @@ function desenharTela(raiz,tela,flux,erro,abrir,carregando,acesso){
 async function montarTela({target,sb,tela,abrir,recado}){
   const raiz=node('div','cc');target.replaceChildren(raiz);
   const precisa=['dre','assinantes','fontes'].includes(tela);
-  desenharTela(raiz,tela,null,'',abrir,precisa);
+  desenharTela(raiz,tela,null,'',abrir,precisa,null,recado);
   if(!precisa)return;
   let flux=null,erro='';
   try{flux=await window.LKZPainelFlux.buscar({sb})}catch(e){erro=e.message}
   if(!raiz.isConnected)return;
   // Depois de cadastrar, recarrega a lista do servidor e mostra o resultado.
-    const acesso=window.LKZAcessos?{sb,recado,recarregar:texto=>{if(raiz.isConnected)montarTela({target,sb,tela,abrir,recado:texto})}}:null;
-    desenharTela(raiz,tela,flux,erro,abrir,false,acesso);
+    const acesso=window.LKZAcessos?{sb,recarregar:texto=>{if(raiz.isConnected)montarTela({target,sb,tela,abrir,recado:texto})}}:null;
+    desenharTela(raiz,tela,flux,erro,abrir,false,acesso,recado);
 }
 window.LKZComando={montarConsolidado,montarTela,procurar,titulos:TITULOS,tem:v=>Object.hasOwn(TITULOS,v),linhasDre};
 })();
