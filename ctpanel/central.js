@@ -16,7 +16,7 @@ const CHAVES={geral:'receita faturamento grafico saude atencao atraso indicadore
   fontes:'integracoes asaas banco configuracao',flux:'financas assinatura pix produto'};
 
 let user=null,factorId=null,challengeId=null,ultimaAcao=0,relogio=null;
-let dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:[],catalogo:[]},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
+let dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:null,catalogo:[]},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
 let oculto=false;
 try{oculto=localStorage.getItem('lkz-adm-ocultar-valores')==='1'}catch{/* preferência opcional */}
 
@@ -44,15 +44,17 @@ const selo=(c,t)=>h('span',{class:'badge '+c},t);
 const FLUX='LKZ_FLUX';
 const nomeSistema=c=>c===FLUX?'LKZ FluX':dados.catalogo.find(p=>p.code===c)?.name.split(' — ')[0]||c;
 const reais=cents=>brl(cents===null?null:cents/100);
+// A função do servidor devolve no máximo 200 minutas: chegando nisso, a lista pode estar cortada.
+const minutasCompletas=()=>Array.isArray(dados.minutas)&&dados.minutas.length<200;
 function clientes(){
   const contas=new Map((dados.flux?.clientes||[]).filter(c=>c.email).map(c=>[c.email.toLowerCase(),c]));
-  const minutas=new Map(dados.minutas.map(m=>[m.contact_id,m]));
+  const minutas=new Map((dados.minutas||[]).map(m=>[m.contact_id,m]));
   const linha=(k,conta)=>{
     const m=k&&minutas.get(k.id),sistemas=[...(m?.product_codes||[])];
     if(conta&&!sistemas.includes(FLUX))sistemas.unshift(FLUX);
     return{...(conta||{assinatura:null,valido_ate:null,situacao:'sem_flux'}),contato:k,conta:conta||null,
       nome:k?.person_name||k?.company_name||conta?.nome||'',empresa:k?.company_name||'',email:k?.email||conta?.email||'',telefone:k?.phone||'',
-      sistemas,mensal:m?m.total_monthly_cents:0,anual:m?m.total_yearly_cents:0};
+      sistemas,mensal:m?m.total_monthly_cents:0,anual:m?m.total_yearly_cents:0,semMinuta:Boolean(k)&&!m&&!minutasCompletas()};
   };
   const linhas=(dados.cadastro||[]).map(k=>{const e=(k.email||'').toLowerCase(),conta=contas.get(e);if(conta)contas.delete(e);return linha(k,conta)});
   return [...linhas,...[...contas.values()].map(c=>linha(null,c)),...(dados.flux?.clientes||[]).filter(c=>!c.email).map(c=>linha(null,c))];
@@ -63,7 +65,7 @@ const temHistorico=()=>Array.isArray(dados.flux?.financeiro?.historico);
 /* ---------- login, MFA e inatividade ---------- */
 function mostrarLogin(texto){
   user=null;carga++;clearTimeout(relogio);
-  dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:[],catalogo:[]};filtro='';chip='todos';
+  dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';
   if($('dlg').open)$('dlg').close();
   $('dlg').replaceChildren();$('view').replaceChildren();
   $('app').hidden=true;$('mfaScreen').hidden=true;$('auth').hidden=false;
@@ -163,7 +165,7 @@ async function carregar(){
   dados.despesas=d.status==='fulfilled'?d.value:null;
   dados.erroDespesas=d.status==='fulfilled'?'':'O lançamento de despesas ainda não está disponível.';
   dados.cadastro=k.status==='fulfilled'?k.value:null;
-  dados.minutas=m.status==='fulfilled'&&Array.isArray(m.value)?m.value:[];
+  dados.minutas=m.status==='fulfilled'&&Array.isArray(m.value)?m.value:null; // falha não vira lista vazia
   dados.catalogo=cat.status==='fulfilled'&&Array.isArray(cat.value?.catalog)?cat.value.catalog:[];
   desenhar();
 }
@@ -222,7 +224,7 @@ function exportar(){
   // Aspas em tudo e apóstrofo no início de fórmula: a planilha não executa o que veio de um cadastro.
   const cel=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
   const num=c=>(c/100).toFixed(2).replace('.',',');
-  const linhas=[['Nome','Empresa','E-mail','Telefone','Sistemas','Mensal','Anual','FluX','Válido até','Situação FluX'],...visiveis().map(([c])=>[c.nome,c.empresa,c.email,c.telefone,c.sistemas.map(nomeSistema).join(', '),num(c.mensal),num(c.anual),PLANOS[c.assinatura]||'',c.conta?dataBR(c.valido_ate):'',SITUACOES[c.situacao]?.[1]||''])];
+  const linhas=[['Nome','Empresa','E-mail','Telefone','Sistemas','Mensal','Anual','FluX','Válido até','Situação FluX'],...visiveis().map(([c])=>[c.nome,c.empresa,c.email,c.telefone,c.sistemas.map(nomeSistema).join(', '),c.semMinuta?'não carregado':num(c.mensal),c.semMinuta?'não carregado':num(c.anual),PLANOS[c.assinatura]||'',c.conta?dataBR(c.valido_ate):'',SITUACOES[c.situacao]?.[1]||''])];
   const url=URL.createObjectURL(new Blob(['\ufeff'+linhas.map(l=>l.map(cel).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   h('a',{href:url,download:'clientes-'+hoje()+'.csv'}).click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -232,7 +234,7 @@ function tabelaClientes(){
   return h('tbody',{id:'tb'},l.length?l.map(([c,i])=>{
     const sit=c.conta?SITUACOES[c.situacao]||['nd',c.situacao]:null;
     return h('tr',{'data-cli':i,onclick:()=>ficha(i)},h('td',{},h('button',{class:'linkb',type:'button'},c.nome||c.email||'Sem nome'),h('br'),h('span',{class:'note'},c.email||c.telefone||'')),
-      h('td',{},c.sistemas.length?c.sistemas.map(nomeSistema).join(', '):'—'),
+      h('td',{},c.semMinuta?h('span',{class:'note'},'abra para ver'):c.sistemas.length?c.sistemas.map(nomeSistema).join(', '):'—'),
       h('td',{class:'n'},c.mensal?reais(c.mensal):c.anual?reais(c.anual)+'/ano':'—'),
       h('td',{},sit?[selo(sit[0],sit[1]),' ',h('span',{class:'note'},c.assinatura==='cortesia'?'cortesia':'até '+dataBR(c.valido_ate))]:'—'));
   }):h('tr',{},h('td',{colSpan:4},dados.cadastro||dados.flux?'Nenhum cliente encontrado.':'Sem dados.')));
@@ -248,9 +250,9 @@ function quadroClientes(){
 }
 function telaClientes(){
   const l=clientes(),n=f=>dados.flux?String(l.filter(f).length):'sem dados';
-  const contratado=dados.cadastro?Math.round(dados.minutas.reduce((a,m)=>a+m.total_monthly_cents+m.total_yearly_cents/12,0)):null;
+  const contratado=dados.cadastro&&minutasCompletas()?Math.round(dados.minutas.reduce((a,m)=>a+m.total_monthly_cents+m.total_yearly_cents/12,0)):null;
   return [h('div',{class:'grid kpis'},cartao('Clientes',dados.cadastro||dados.flux?String(l.length):'sem dados',dados.flux?dados.flux.contas+' conta(s) no FluX':'—'),
-    cartao('Mensalidade contratada',reais(contratado),'registrada no cadastro, não é recebimento'),
+    cartao('Mensalidade contratada',reais(contratado),contratado===null?'lista de contratos incompleta':'registrada no cadastro, não é recebimento'),
     cartao('Pagantes FluX',n(c=>c.situacao==='ativo'&&c.assinatura!=='cortesia'),'assinatura em dia'),
     cartao('Cortesias FluX',n(c=>c.assinatura==='cortesia'),'sem cobrança no Asaas')),quadroClientes()];
 }
