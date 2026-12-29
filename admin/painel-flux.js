@@ -1,9 +1,8 @@
 /* LKZ ADM · LKZ FluX (somente leitura). Os dados vêm da função painel-resumo, que exige MFA.
- * Nada é guardado no navegador além da preferência de ocultar valores. */
+ * Nada é guardado no navegador; ocultar valores fica em comando.js. */
 (function(){
 'use strict';
 const URL_RESUMO='https://yfhzzqtojoldvjrztqxz.supabase.co/functions/v1/painel-resumo';
-const CHAVE_OCULTAR='lkz-adm-ocultar-valores';
 const situacoes={ativo:'Ativo',vencido:'Vencido',bloqueado:'Bloqueado'};
 const planos={mensal:'Mensal',anual:'Anual',cortesia:'Cortesia'};
 
@@ -15,19 +14,14 @@ function node(tag,cls,value){
 }
 const data=d=>!d?'—':d.startsWith('2099')?'sem prazo':d.split('-').reverse().join('/');
 const semAcento=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function dinheiro(v,oculto){
-  if(oculto)return 'R$ ••••';
-  return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v);
-}
-function lerOculto(){try{return localStorage.getItem(CHAVE_OCULTAR)==='1'}catch{return false}}
-function guardarOculto(v){try{localStorage.setItem(CHAVE_OCULTAR,v?'1':'0')}catch{/* preferência opcional */}}
+const dinheiro=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v);
 
 function cartao(titulo,valor,nota){
   const a=node('article','kpi');
   a.append(node('span','',titulo),node('strong','',valor),node('small','',nota));
   return a;
 }
-function cartoes(d,oculto){
+function cartoes(d){
   const f=d.financeiro||{};
   const ok=f.estado==='ok';
   const motivo=f.estado==='falha'?'O Asaas não respondeu':'Chave de leitura do Asaas não configurada';
@@ -35,9 +29,9 @@ function cartoes(d,oculto){
   grade.append(
     cartao('Assinantes ativos',d.clientes.filter(c=>c.situacao==='ativo'&&c.assinatura!=='cortesia').length,
       d.clientes.filter(c=>c.assinatura==='cortesia').length+' cortesia(s) · '+d.contas+' conta(s) criada(s)'),
-    cartao('Recebido no mês',ok?dinheiro(f.recebido_bruto,oculto):'sem dados',ok?f.pagamentos+' pagamento(s) · Asaas':motivo),
-    cartao('Líquido no mês',ok?dinheiro(f.recebido_liquido,oculto):'sem dados',ok?'após tarifas · Asaas':motivo),
-    cartao('Em atraso',ok?dinheiro(f.atrasado,oculto):'sem dados',ok?f.cobrancas_atrasadas+' cobrança(s) · Asaas':motivo));
+    cartao('Recebido no mês',ok?dinheiro(f.recebido_bruto):'sem dados',ok?f.pagamentos+' pagamento(s) · Asaas':motivo),
+    cartao('Líquido no mês',ok?dinheiro(f.recebido_liquido):'sem dados',ok?'após tarifas · Asaas':motivo),
+    cartao('Em atraso',ok?dinheiro(f.atrasado):'sem dados',ok?f.cobrancas_atrasadas+' cobrança(s) · Asaas':motivo));
   return grade;
 }
 function tabela(clientes){
@@ -86,19 +80,13 @@ async function mount({target,sb,fetcher=window.fetch.bind(window)}){
     painel.append(de_novo);return;
   }
   if(!painel.isConnected)return; // o usuário já trocou de tela
-  let oculto=lerOculto();
   status.textContent='Somente leitura · atualizado em '+new Date(d.atualizado_em).toLocaleString('pt-BR')+' · fonte: FluX e Asaas';
   const ferramentas=node('div','flux-ferramentas');
   const filtro=node('input');filtro.type='search';filtro.placeholder='Filtrar por nome, e-mail, plano ou situação';
   filtro.setAttribute('aria-label','Filtrar assinantes');filtro.autocomplete='off';
-  const olho=node('button');olho.type='button';
-  ferramentas.append(filtro,olho);
-  let grade=node('div'),lista=node('div');
-  painel.append(ferramentas,grade,lista);
-  const desenharValores=()=>{
-    olho.textContent=oculto?'Mostrar valores':'Ocultar valores';olho.setAttribute('aria-pressed',String(oculto));
-    const nova=cartoes(d,oculto);grade.replaceWith(nova);grade=nova;
-  };
+  ferramentas.append(filtro);
+  let lista=node('div');
+  painel.append(ferramentas,cartoes(d),lista);
   const desenharLista=()=>{
     const termos=semAcento(filtro.value).split(/\s+/).filter(Boolean);
     const achados=d.clientes.filter(c=>{
@@ -107,9 +95,8 @@ async function mount({target,sb,fetcher=window.fetch.bind(window)}){
     });
     const nova=tabela(achados);lista.replaceWith(nova);lista=nova;
   };
-  olho.onclick=()=>{oculto=!oculto;guardarOculto(oculto);desenharValores()};
   filtro.oninput=desenharLista;
-  desenharValores();desenharLista();
+  desenharLista();
 }
-window.LKZPainelFlux={mount};
+window.LKZPainelFlux={mount,buscar:({sb,fetcher=window.fetch.bind(window)})=>buscar(sb,fetcher)};
 })();

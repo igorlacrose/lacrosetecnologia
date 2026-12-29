@@ -169,7 +169,7 @@ async function enter(p,u){
   el('userRole').textContent=p.role;
   resetIdle();
   await loadCommercial();
-  view('overview');
+  view('consolidado');
   startConversationPolling();
 }
 el('loginForm').onsubmit=async e=>{e.preventDefault();el('loginBtn').disabled=true;msg(el('authMsg'),'');try{const {data,error}=await sb.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});if(error)throw error;const p=await authorize(data.user);if(!p){await sb.auth.signOut();throw new Error('Conta sem permissão administrativa.')}await enforceMfa(p,data.user)}catch(err){console.error(err);msg(el('authMsg'),err.message||'Falha no login.')}finally{el('loginBtn').disabled=false}};
@@ -315,6 +315,7 @@ function stopConversationPolling(){
 }
 
 const titles={
+  consolidado:['Visão consolidada','Financeiro, operações e comercial em um só lugar.'],
   overview:['Central de comando','Ações prioritárias, clientes e operações do CRM interno.'],
   crm:['CRM · Pipeline','Oportunidades comerciais e trabalho operacional no próprio LKZ ADM.'],
   oca:['OCA · Operações','Tarefas internas criadas automaticamente pelo motor de regras.'],
@@ -331,6 +332,7 @@ const titles={
   settings:['Configurações','Sessão e gestão de acesso.'],
   flux:['LKZ FluX','Assinantes e recebimentos, somente leitura.']
 };
+Object.assign(titles,window.LKZComando?.titulos);
 const mobileMenu=el('mobileMenu'),sidebarBackdrop=el('sidebarBackdrop');
 function setMenu(open){
   document.body.classList.toggle('menu-open',open);
@@ -339,9 +341,17 @@ function setMenu(open){
 mobileMenu?.addEventListener('click',()=>setMenu(!document.body.classList.contains('menu-open')));
 sidebarBackdrop?.addEventListener('click',()=>setMenu(false));
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view(b.dataset.view);setMenu(false)});
-function view(v){currentView=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));el('title').textContent=titles[v][0];el('subtitle').textContent=titles[v][1];render(v)}
+function view(v){currentView=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));el('title').textContent=titles[v][0];el('subtitle').textContent=titles[v][1];if(document.body.dataset)document.body.dataset.view=v;const c=el('content');if(c.classList){c.classList.add('entrando');setTimeout(()=>c.classList.remove('entrando'),600)}render(v)}
 function k(l,v,m){return '<article class="kpi"><span>'+l+'</span><strong>'+v+'</strong><small>'+m+'</small></article>'}
-function render(v){return {overview,crm,oca,systems,clients,finance,usage,tasks,commercial,leads,conversations,followups,approvals,settings,flux}[v]()}
+function render(v){if(window.LKZComando?.tem?.(v))return void window.LKZComando.montarTela({target:el('content'),sb,tela:v,abrir:view});return {consolidado,overview,crm,oca,systems,clients,finance,usage,tasks,commercial,leads,conversations,followups,approvals,settings,flux}[v]()}
+function consolidado(){
+  if(!window.LKZComando){el('content').textContent='Painel indisponível. Atualize a página.';return}
+  const info=dailyBrief(state),metrics=executiveMetrics(state);
+  void window.LKZComando.montarConsolidado({target:el('content'),sb,abrir:view,crm:{
+    abertas:metrics.open,parcial:metrics.partial,atrasados:info.overdue,hoje:info.dueToday,aprovacoes:info.approvals,
+    atendimentos:state.threads.filter(t=>t.folder==='active').length,
+    clientes:state.loadMeta?.counts.contacts??state.contacts.length}});
+}
 function flux(){
   if(window.LKZPainelFlux)void window.LKZPainelFlux.mount({target:el('content'),sb});
   else el('content').textContent='Painel do FluX indisponível. Atualize a página.';
