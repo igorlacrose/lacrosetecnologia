@@ -27,6 +27,15 @@ test('busca do menu aceita parte da palavra e ignora acento',()=>{
   assert.equal(achar('xyz'),'');
   assert.equal(achar(''),'');
 });
+test('DRE não inventa resultado, impostos nem despesas',()=>{
+  const ctx={window:{},document:{body:{},getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null,setItem(){}},
+    MutationObserver:class{observe(){}},Intl};
+  vm.createContext(ctx);vm.runInContext(comando,ctx);
+  const linhas=ctx.window.LKZComando.linhasDre({financeiro:{estado:'ok',recebido_bruto:100,recebido_liquido:90}});
+  for(const nome of ['(-) Impostos','(-) Custos do serviço','(-) Despesas operacionais','Resultado operacional'])
+    assert.equal(linhas.find(l=>l.celulas[0]===nome).celulas.slice(1).join(),'sem dados,sem dados');
+  assert.ok(ctx.window.LKZComando.linhasDre(null).every(l=>l.celulas[1]==='sem dados'));
+});
 test('CSP libera apenas a função de resumo do FluX',()=>{
   const connect=html.match(/connect-src ([^;]+);/)[1];
   assert.equal(connect.split(' ').filter(u=>u.includes('yfhzzqtojoldvjrztqxz')).join(),'https://yfhzzqtojoldvjrztqxz.supabase.co/functions/v1/painel-resumo');
