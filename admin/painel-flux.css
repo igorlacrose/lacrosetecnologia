@@ -1,0 +1,20 @@
+/* LKZ ADM · LKZ FluX */
+.flux-ferramentas{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.flux-ferramentas input{flex:1 1 220px;min-width:0;height:44px;padding:0 14px;border:1px solid #c9d9e2;border-radius:12px;font:inherit}
+.flux-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.flux-kpis .kpi strong{display:block}
+.flux-tabela{overflow-x:auto}
+.flux-tabela table{width:100%;min-width:520px;border-collapse:collapse;font-size:14px}
+.flux-tabela th,.flux-tabela td{text-align:left;padding:11px 10px;border-bottom:1px solid #e3ebf0;vertical-align:top}
+.flux-tabela th{font-size:12px;color:#5c798a}
+.flux-tabela td small{display:block;color:#65808c}
+.flux-selo{display:inline-block;border:1px solid currentColor;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:700}
+.flux-selo.ativo{color:#0b7a55}.flux-selo.vencido{color:#8a5600}.flux-selo.bloqueado{color:#a32036}
+.flux-painel .flux-erro{color:#a32036;font-weight:700}
+@media(prefers-reduced-motion:no-preference){
+  .flux-kpis .kpi{animation:flux-entra .4s cubic-bezier(.2,.8,.2,1) both}
+  .flux-kpis .kpi:nth-child(2){animation-delay:.05s}.flux-kpis .kpi:nth-child(3){animation-delay:.1s}.flux-kpis .kpi:nth-child(4){animation-delay:.15s}
+}
+@keyframes flux-entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.flux-painel button{min-height:44px;padding:0 18px;border:1px solid #c9d9e2;border-radius:12px;background:#fff;color:#0f3348;font:inherit;font-weight:700;cursor:pointer}
+.flux-painel button:hover{background:#eef6f9}

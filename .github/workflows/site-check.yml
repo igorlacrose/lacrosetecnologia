@@ -72,6 +72,11 @@ jobs:
           node --check assets/oca-turnstile.js
           node --test scripts/test_oca_turnstile.cjs
 
+      - name: Testar painel somente leitura do FluX
+        run: |
+          node --check admin/painel-flux.js
+          node --test scripts/test_lkz_painel_flux.mjs
+
       - name: Testar regressões do LKZ ADM
         run: node scripts/lkz_adm_regression_check.cjs
 
