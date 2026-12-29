@@ -22,16 +22,11 @@ function resumo(lista,mes,dia){
   const receber=soma(abertos.filter(x=>x.tipo==='entrada')),pagar=soma(abertos.filter(x=>x.tipo==='saida'));
   return{entrou,saiu,receber,pagar,realizado:entrou-saiu,previsto:entrou-saiu+receber-pagar,vencidos:lista.filter(x=>!x.pago_em&&x.vencimento<dia)};
 }
-// Lê o arquivo de backup do app de controle financeiro (versão 2) e devolve lançamentos já quitados.
-function doBackup(texto){
-  const b=JSON.parse(texto);
-  if(b?.format!=='lacrose-flux-local'||b.version!==2||!Array.isArray(b.transactions)||b.transactions.length>50000)throw new Error('Este arquivo não é um backup reconhecido.');
-  return b.transactions.map(x=>{
-    if(typeof x?.id!=='string'||!x.id||x.id.length>100||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||!['income','expense'].includes(x.type)||!Number.isSafeInteger(x.cents)||x.cents<=0||x.cents>99999999900)
-      throw new Error('O backup contém um lançamento inválido. Nada foi importado.');
-    return{escopo:'pessoal',tipo:x.type==='income'?'entrada':'saida',descricao:String(x.description||'').trim().slice(0,200).padEnd(2,'.'),categoria:String(x.category||'').trim().slice(0,80)||'Outros',
-      centavos:x.cents,vencimento:x.date,pago_em:x.date,origem:'backup:'+x.id};
-  });
+// Lançamentos da conta do próprio dono no app: entram como Pessoal e são só para consulta aqui.
+function doApp(lista,dia){
+  return (Array.isArray(lista)?lista:[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x?.date)&&['income','expense'].includes(x.type)&&Number.isSafeInteger(x.cents)&&x.cents>0)
+    .map(x=>({id:'app:'+x.id,app:true,escopo:'pessoal',tipo:x.type==='income'?'entrada':'saida',descricao:String(x.description||''),categoria:String(x.category||'')||'Outros',
+      centavos:x.cents,vencimento:x.date,pago_em:x.date<=dia?x.date:null}));
 }
 // Saídas pagas da empresa viram as despesas do DRE.
 const despesasDre=lista=>lista===null?null:lista.filter(x=>x.escopo==='empresa'&&x.tipo==='saida'&&x.pago_em)
@@ -99,11 +94,11 @@ function criar(u){
     return h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:640px'},h('thead',{},h('tr',{},h('th',{},'Data'),h('th',{},'Descrição'),h('th',{class:'n'},'Valor'),h('th',{},'Situação'),h('th',{class:'nao-imprime'},''))),
       h('tbody',{},linhas.length?linhas.map(x=>{
         const entrada=x.tipo==='entrada',situ=x.pago_em?['ok',entrada?'Recebido':'Pago']:x.vencimento<dia?['warn','Vencido']:['nd','Em aberto'];
-        return h('tr',{},h('td',{},u.dataBR(x.pago_em||x.vencimento)),h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.categoria+' · '+(x.escopo==='empresa'?'Empresa':'Pessoal'))),
+        return h('tr',{},h('td',{},u.dataBR(x.pago_em||x.vencimento)),h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.categoria+' · '+(x.escopo==='empresa'?'Empresa':'Pessoal')+(x.app?' · do seu app':''))),
           h('td',{class:'n'},(entrada?'+ ':'− ')+din(x.centavos)),h('td',{},u.selo(situ[0],situ[1])),
-          h('td',{class:'nao-imprime acoes-linha'},h('button',{class:'btn',type:'button',onclick:()=>void mudar(x.id,{pago_em:x.pago_em?null:dia})},x.pago_em?'Reabrir':entrada?'Recebi':'Paguei'),
+          h('td',{class:'nao-imprime acoes-linha'},x.app?h('span',{class:'note'},'Editar no app'):[h('button',{class:'btn',type:'button',onclick:()=>void mudar(x.id,{pago_em:x.pago_em?null:dia})},x.pago_em?'Reabrir':entrada?'Recebi':'Paguei'),
             h('button',{class:'btn',type:'button',onclick:()=>editar(x)},'Editar'),
-            h('button',{class:'btn',type:'button',onclick:()=>{if(window.confirm('Excluir "'+x.descricao+'"?'))void mudar(x.id,{excluido_em:new Date().toISOString()})}},'Excluir')));
+            h('button',{class:'btn',type:'button',onclick:()=>{if(window.confirm('Excluir "'+x.descricao+'"?'))void mudar(x.id,{excluido_em:new Date().toISOString()})}},'Excluir')]));
       }):h('tr',{},h('td',{colSpan:5},vazio)))));
   }
   function exportar(){
@@ -112,20 +107,6 @@ function criar(u){
     const url=URL.createObjectURL(new Blob(['\ufeff'+linhas.map(l=>l.map(cel).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
     h('a',{href:url,download:'financeiro-'+u.hoje()+'.csv'}).click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }
-  async function importar(input){
-    const arq=input.files?.[0];if(!arq)return;
-    try{
-      if(arq.size>10*1024*1024)throw new Error('O arquivo passa de 10 MB.');
-      const linhas=doBackup(await arq.text());
-      if(!window.confirm('Importar '+linhas.length+' lançamento(s) como Pessoal? Os que já foram importados não se repetem.'))return;
-      for(let i=0;i<linhas.length;i+=500){
-        const {error}=await u.sb().from('financeiro_lancamentos').upsert(linhas.slice(i,i+500),{onConflict:'dono,origem',ignoreDuplicates:true});
-        if(error)throw new Error('A importação parou no meio. Importe o mesmo arquivo de novo para completar.');
-      }
-      window.alert('Importação concluída.');await u.recarregar();
-    }catch(e){window.alert(e instanceof SyntaxError?'Este arquivo não é um backup reconhecido.':e.message)}
-    finally{input.value=''}
   }
   function categorias(l){
     const m=new Map();
@@ -139,16 +120,17 @@ function criar(u){
     mes=mes||u.hoje().slice(0,7);
     const l=doEscopo(),r=resumo(l,mes,u.hoje()),fim=somarMeses(mes+'-01',1);
     const sel=h('input',{class:'campo mes',type:'month',value:mes,'aria-label':'Mês',onchange:e=>{if(e.target.value){mes=e.target.value;u.desenhar()}}});
-    const arquivo=h('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:e=>void importar(e.target)});
     const topo=h('div',{class:'card nao-imprime'},h('div',{class:'bar-cli'},sel,
       h('button',{class:'prim',type:'button',onclick:()=>editar(null,aba==='receber'?'entrada':'saida')},'+ Novo lançamento'),
-      h('button',{class:'btn',type:'button',onclick:()=>arquivo.click()},'Importar backup'),h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV'),arquivo),
+      h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV')),
+      u.aviso()?h('p',{class:'note',role:'status'},u.aviso()):null,
       botoes('Área',[['resumo','Resumo'],['pagar','A pagar'],['receber','A receber'],['extrato','Extrato']],aba,v=>{aba=v;u.desenhar()}),
       botoes('De quem',[['tudo','Tudo'],['pessoal','Pessoal'],['empresa','Empresa']],escopo,v=>{escopo=v;u.desenhar()}));
     const abertos=t=>l.filter(x=>x.tipo===t&&!x.pago_em&&x.vencimento<fim);
     let corpo;
     if(aba==='resumo')corpo=[h('div',{class:'grid kpis'},u.cartao('Resultado do mês',din(r.realizado),'entrou '+din(r.entrou)+' · saiu '+din(r.saiu)),
-      u.cartao('A receber',din(r.receber),'até o fim do mês'),u.cartao('A pagar',din(r.pagar),'até o fim do mês'),u.cartao('Previsão do mês',din(r.previsto),'se tudo em aberto se confirmar')),
+      u.cartao('A receber',din(r.receber),'até o fim do mês'),u.cartao('A pagar',din(r.pagar),'até o fim do mês'),u.cartao('Previsão do mês',din(r.previsto),'se tudo em aberto se confirmar'),
+      escopo!=='empresa'&&u.guardado()!==null?u.cartao('Guardado na meta',din(u.guardado()),'do seu app'):null),
       h('div',{class:'grid two'},h('div',{class:'card'},h('h3',{},'Vencidos ('+r.vencidos.length+')'),tabela(r.vencidos,'Nada vencido.')),categorias(l))];
     else if(aba==='extrato')corpo=[h('div',{class:'card'},h('h3',{},'Extrato do mês'),tabela(l.filter(x=>x.pago_em?.startsWith(mes)).sort((a,b)=>b.pago_em.localeCompare(a.pago_em)),'Nada pago ou recebido neste mês.'))];
     else{const t=aba==='receber'?'entrada':'saida';corpo=[h('div',{class:'card'},h('h3',{},(aba==='receber'?'Contas a receber':'Contas a pagar')+' · '+din(aba==='receber'?r.receber:r.pagar)),tabela(abertos(t),'Nada em aberto até o fim deste mês.'))]}
@@ -156,5 +138,5 @@ function criar(u){
   }
   return{tela,limpar(){aba='resumo';escopo='tudo';mes=''},abrir(a){aba=a;mes=''}};
 }
-window.LKZFinanceiro={criar,ler,resumo,somarMeses,doBackup,despesasDre,centavos};
+window.LKZFinanceiro={criar,ler,resumo,somarMeses,doApp,despesasDre,centavos};
 })();

@@ -25,7 +25,7 @@ test('financeiro: cada dono só enxerga o próprio, com MFA, sem exclusão defin
   assert.doesNotMatch(sql,/to anon|security definer|grant delete|grant all/i);
   assert.doesNotMatch(fin,/innerHTML|insertAdjacentHTML|eval\(|localStorage|\.delete\(/);
 });
-test('financeiro: meses curtos, resumo, valores e importação',()=>{
+test('financeiro: meses curtos, resumo, valores e lançamentos do app',()=>{
   const ctx={window:{}};vm.createContext(ctx);vm.runInContext(fin,ctx);
   const F=ctx.window.LKZFinanceiro;
   assert.equal(F.somarMeses('2027-01-31',1),'2027-02-28');
@@ -37,8 +37,9 @@ test('financeiro: meses curtos, resumo, valores e importação',()=>{
   const r=F.resumo([x('entrada',1000,'2026-12-01','2026-12-02'),x('saida',300,'2026-12-05','2026-12-05'),x('saida',200,'2026-11-10',null),x('entrada',500,'2027-02-01',null)],'2026-12','2026-12-29');
   assert.deepEqual([r.realizado,r.pagar,r.receber,r.previsto,r.vencidos.length],[700,200,0,500,1]);
   assert.equal(F.despesasDre([x('saida',300,'2026-12-05','2026-12-05')])[0].categoria,'marketing');
-  assert.throws(()=>F.doBackup('{"format":"outro"}'));
-  assert.throws(()=>F.doBackup(JSON.stringify({format:'lacrose-flux-local',version:2,transactions:[{id:'a',date:'2026-01-01',type:'income',cents:-1}]})));
+  const app=F.doApp([{id:'a',date:'2026-01-01',type:'income',cents:100,description:'x',category:'y'},{id:'b',date:'2099-01-01',type:'expense',cents:5,description:'z',category:''},{id:'c',date:'2026-01-01',type:'income',cents:-1}],'2026-12-29');
+  assert.deepEqual(app.map(x=>[x.escopo,x.tipo,x.pago_em,x.app]),[['pessoal','entrada','2026-01-01',true],['pessoal','saida',null,true]]);
+  assert.equal(F.despesasDre(app).length,0);
 });
 test('cadastro: grava só pelas funções auditadas, nunca direto na tabela',()=>{
   assert.doesNotMatch(js,/from\('contacts'\)\.(insert|update|upsert|delete)/);

@@ -258,8 +258,19 @@ function tabelaDre(){
     h('p',{class:'note'},'Regime de caixa. Visão de gestão, não substitui a contabilidade.'));
 }
 const despesas=()=>window.LKZFinanceiro.despesasDre(dados.lanc);
+// Financeiro = o que foi lançado aqui + o que o dono lançou na conta dele no app (só consulta).
+function lancamentos(){
+  const app=dados.flux?.meus?.estado==='ok'?window.LKZFinanceiro.doApp(dados.flux.meus.lancamentos,hoje()):null;
+  return dados.lanc===null&&app===null?null:[...(dados.lanc||[]),...(app||[])];
+}
+function avisoFinanceiro(){
+  if(dados.consultando)return '';
+  const e=dados.flux?.meus?.estado;
+  return [dados.lanc===null?'Os lançamentos feitos neste painel não puderam ser lidos (ou ainda não foram ativados no banco).':'',
+    e==='ok'?'':e==='sem_conta'?'Nenhuma conta do app usa o e-mail deste login.':e==='falha'||!dados.flux?'Os lançamentos do seu app não puderam ser lidos agora.':'Os lançamentos do seu app aguardam a atualização do servidor.'].filter(Boolean).join(' ');
+}
 const financeiro=window.LKZFinanceiro.criar({h,brl,dataBR,hoje,selo,cartao:(...a)=>cartao(...a),abrirDlg:(...a)=>abrirDlg(...a),fechar:()=>fechar(),desenhar:()=>desenhar(),
-  sb:()=>sb,lista:()=>dados.lanc,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto});
+  sb:()=>sb,lista:()=>lancamentos(),aviso:()=>avisoFinanceiro(),guardado:()=>dados.flux?.meus?.estado==='ok'?dados.flux.meus.guardado:null,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto});
 const atalho=(destino,titulo,texto)=>h('button',{class:'op',type:'button',onclick:()=>ir(destino)},h('strong',{},titulo),h('small',{},texto));
 function telaFontes(){
   const f=dados.flux?.financeiro;
