@@ -139,3 +139,8 @@ a.btn{text-decoration:none;color:inherit;display:inline-block;padding:6px 12px}
 dialog h3{margin:16px 0 8px;font-size:15px;color:var(--strong)}
 dialog label{display:block;font-size:13px;color:var(--muted)}
 textarea.campo{resize:vertical}
+.sistema{border:1px solid var(--line,#d5dee7);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+dialog label.marca{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--strong);font-weight:600;cursor:pointer}
+.valores{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}
+.valores[hidden],.liberar[hidden]{display:none}
+.liberar{border:1px solid var(--line,#d5dee7);border-radius:12px;padding:10px 12px}

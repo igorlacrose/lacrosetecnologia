@@ -24,21 +24,3 @@ create policy central_despesas_lancar on public.central_despesas for insert
 create policy central_despesas_excluir on public.central_despesas for update
   to authenticated using ((select lkz_adm_private.is_operator()) and excluida_em is null)
   with check ((select lkz_adm_private.is_operator()) and excluida_em is not null);
-
--- Dados de contato que o operador guarda sobre cada cliente (mínimo necessário, LGPD).
-create table public.central_fichas (
-  email text primary key check (email = lower(email) and length(email) between 5 and 200),
-  nome text check (length(nome) <= 120 and nome !~ '[[:cntrl:]]'),
-  telefone text check (length(telefone) <= 32 and telefone ~ '^[+0-9(). -]*$'),
-  observacao text check (length(observacao) <= 1000),
-  atualizado_por uuid not null default auth.uid(),
-  atualizado_em timestamptz not null default now()
-);
-alter table public.central_fichas enable row level security;
-revoke all on public.central_fichas from public, anon, authenticated;
-grant select, delete on public.central_fichas to authenticated;
-grant insert (email, nome, telefone, observacao, atualizado_por, atualizado_em) on public.central_fichas to authenticated;
-grant update (email, nome, telefone, observacao, atualizado_por, atualizado_em) on public.central_fichas to authenticated;
-create policy central_fichas_operador on public.central_fichas for all
-  to authenticated using ((select lkz_adm_private.is_operator()))
-  with check ((select lkz_adm_private.is_operator()) and atualizado_por = (select auth.uid()));

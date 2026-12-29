@@ -18,13 +18,16 @@ test('central: CSP sem script inline e página fora dos buscadores',()=>{
   assert.doesNotMatch(html.match(/script-src[^;]*/)[0],/unsafe/);
   assert.doesNotMatch(html,/<script(?![^>]*\bsrc=)/);
 });
-test('tabelas novas: RLS com operador MFA e nada para visitante',()=>{
-  for(const t of ['central_despesas','central_fichas']){
-    assert.ok(sql.includes(`alter table public.${t} enable row level security`));
-    assert.ok(sql.includes(`revoke all on public.${t} from public, anon, authenticated`));
-  }
-  assert.equal((sql.match(/lkz_adm_private\.is_operator\(\)/g)||[]).length>=4,true);
+test('despesas: RLS com operador MFA e nada para visitante',()=>{
+  assert.ok(sql.includes('alter table public.central_despesas enable row level security'));
+  assert.ok(sql.includes('revoke all on public.central_despesas from public, anon, authenticated'));
+  assert.ok((sql.match(/lkz_adm_private\.is_operator\(\)/g)||[]).length>=2);
   assert.doesNotMatch(sql,/to anon|security definer/i);
+});
+test('cadastro: grava só pelas funções auditadas, nunca direto na tabela',()=>{
+  assert.doesNotMatch(js,/from\('contacts'\)\.(insert|update|upsert|delete)/);
+  assert.match(js,/lkz_adm_create_client_with_draft/);
+  assert.match(js,/lkz_adm_edit_client_with_draft/);
 });
 test('cálculos: dado que não existe fica vazio, nunca zero inventado',()=>{
   const ctx={window:{}};vm.createContext(ctx);vm.runInContext(calc,ctx);
