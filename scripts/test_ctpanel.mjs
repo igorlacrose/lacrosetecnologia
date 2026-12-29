@@ -38,8 +38,11 @@ test('financeiro: meses curtos, resumo, valores e lançamentos do app',()=>{
   assert.deepEqual([r.realizado,r.pagar,r.receber,r.previsto,r.vencidos.length],[700,200,0,500,1]);
   assert.equal(F.despesasDre([x('saida',300,'2026-12-05','2026-12-05')])[0].categoria,'marketing');
   const app=F.doApp([{id:'a',date:'2026-01-01',type:'income',cents:100,description:'x',category:'y'},{id:'b',date:'2099-01-01',type:'expense',cents:5,description:'z',category:''},{id:'c',date:'2026-01-01',type:'income',cents:-1}],'2026-12-29');
-  assert.deepEqual(app.map(x=>[x.escopo,x.tipo,x.pago_em,x.app]),[['pessoal','entrada','2026-01-01',true],['pessoal','saida',null,true]]);
+  assert.deepEqual(app.map(x=>[x.escopo,x.tipo,x.pago_em,x.fonte]),[['pessoal','entrada','2026-01-01','do seu app'],['pessoal','saida',null,'do seu app']]);
   assert.equal(F.despesasDre(app).length,0);
+  const as=F.doAsaas([{nome:'Ana',pagamentos:[{vencimento:'2026-12-29',pago_em:'2026-12-29',valor:9.9,situacao:'pago'},{vencimento:'2027-01-29',pago_em:null,valor:9.9,situacao:'pendente'},{vencimento:'2026-12-01',valor:9.9,situacao:'outro'}]},{pagamentos:undefined}]);
+  assert.deepEqual(as.map(x=>[x.escopo,x.tipo,x.centavos,x.pago_em]),[['empresa','entrada',990,'2026-12-29'],['empresa','entrada',990,null]]);
+  assert.equal(F.despesasDre(as).length,0);
 });
 test('cadastro: grava só pelas funções auditadas, nunca direto na tabela',()=>{
   assert.doesNotMatch(js,/from\('contacts'\)\.(insert|update|upsert|delete)/);
