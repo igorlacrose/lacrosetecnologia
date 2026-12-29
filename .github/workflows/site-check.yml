@@ -78,6 +78,9 @@ jobs:
           node --check admin/comando.js
           node --check admin/acessos.js
           node --test scripts/test_lkz_painel_flux.mjs
+          node --check ctpanel/central.js
+          node --check ctpanel/calculos.js
+          node --test scripts/test_ctpanel.mjs
 
       - name: Testar regressões do LKZ ADM
         run: node scripts/lkz_adm_regression_check.cjs
