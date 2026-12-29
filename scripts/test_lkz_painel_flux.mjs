@@ -1,14 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 const js=readFileSync('admin/painel-flux.js','utf8');
+const comando=readFileSync('admin/comando.js','utf8');
 const html=readFileSync('admin/index.html','utf8');
 
 test('painel do FluX: somente leitura, sem segredo e sem HTML por texto',()=>{
-  assert.doesNotMatch(js,/innerHTML|insertAdjacentHTML|eval\(/);
+  assert.doesNotMatch(js,/innerHTML|insertAdjacentHTML|eval\(|localStorage/);
   assert.doesNotMatch(js,/sb_secret_|service_role|\$aact_|access_token:\s*'/);
   assert.equal((js.match(/method:'/g)||[]).length,1);
-  assert.deepEqual(js.match(/localStorage\.\w+\([^,)]*/g),['localStorage.getItem(CHAVE_OCULTAR','localStorage.setItem(CHAVE_OCULTAR']);
+});
+test('centro de comando: sem rede própria, sem HTML por texto e só guarda a preferência de ocultar',()=>{
+  assert.doesNotMatch(comando,/innerHTML|insertAdjacentHTML|eval\(|fetch\(|XMLHttpRequest|\.from\(|\.rpc\(/);
+  assert.deepEqual(comando.match(/localStorage\.\w+\([^,)]*/g),['localStorage.getItem(CHAVE_OCULTAR','localStorage.setItem(CHAVE_OCULTAR']);
+});
+test('busca do menu aceita parte da palavra e ignora acento',()=>{
+  const ctx={window:{},document:{body:{},getElementById:()=>null,addEventListener(){}},localStorage:{getItem:()=>null,setItem(){}},
+    MutationObserver:class{observe(){}},Intl};
+  vm.createContext(ctx);vm.runInContext(comando,ctx);
+  const itens=[{titulo:'LKZ FluX',grupo:'VISÃO GERAL',apelidos:'assinantes cobranca'},{titulo:'Configurações',grupo:'SEGURANÇA',apelidos:'senha mfa'}];
+  const achar=q=>ctx.window.LKZComando.procurar(itens,q).map(i=>i.titulo).join();
+  assert.equal(achar('cobr'),'LKZ FluX');
+  assert.equal(achar('configuraco'),'Configurações');
+  assert.equal(achar('seguranca sen'),'Configurações');
+  assert.equal(achar('xyz'),'');
+  assert.equal(achar(''),'');
 });
 test('CSP libera apenas a função de resumo do FluX',()=>{
   const connect=html.match(/connect-src ([^;]+);/)[1];

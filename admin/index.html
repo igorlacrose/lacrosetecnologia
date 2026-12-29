@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="client-signature-dossiers.css?v=20261112-1">
 <link rel="stylesheet" href="contact-consent.css?v=20261112-1">
 <link rel="stylesheet" href="painel-flux.css?v=20261229-2">
+<link rel="stylesheet" href="comando.css?v=20261229-1">
 </head>
 <body>
 <section id="auth" class="auth">
@@ -53,9 +54,14 @@
 <div id="app" class="shell" hidden>
   <aside id="sidebar" class="sidebar" aria-label="Navegação principal">
     <div class="brand"><strong><i>LKZ</i> ADM</strong><span>by Lacrose Tecnologia</span></div>
+    <div class="menu-busca">
+      <input id="menuBusca" type="search" role="combobox" aria-label="Buscar no menu" aria-expanded="false" aria-controls="menuRes" aria-autocomplete="list" placeholder="Buscar no menu…  ( / )" autocomplete="off" spellcheck="false">
+      <div id="menuRes" role="listbox" hidden></div>
+    </div>
     <div class="nav-group"><small>VISÃO GERAL</small>
       <nav>
-        <button data-view="overview" class="active">Central de comando</button>
+        <button data-view="consolidado" class="active">Visão consolidada</button>
+        <button data-view="overview">Central de comando</button>
         <button data-view="systems">Sistemas</button>
         <button data-view="flux">LKZ FluX</button>
         <button data-view="finance">Financeiro</button>
@@ -87,7 +93,7 @@
       <button id="mobileMenu" class="mobile-menu" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
-      <div><small>LKZ · CENTRAL ADMINISTRATIVA</small><h1 id="title">Central de comando</h1><p id="subtitle"></p></div><div class="header-tools"><input id="search" type="search" placeholder="Buscar oportunidades..." aria-label="Buscar oportunidades"><button id="refreshData" class="refresh-data" type="button" title="Atualizar registros">Atualizar</button></div></header>
+      <div><small>LKZ · CENTRAL ADMINISTRATIVA</small><h1 id="title">Visão consolidada</h1><p id="subtitle"></p></div><div class="header-tools"><button id="olho" class="olho" type="button" aria-pressed="false">Ocultar valores</button><input id="search" type="search" placeholder="Buscar oportunidades..." aria-label="Buscar oportunidades"><button id="refreshData" class="refresh-data" type="button" title="Atualizar registros">Atualizar</button></div></header>
     <section id="content"></section>
   </main>
 </div>
@@ -101,7 +107,8 @@
 <script src="client-contract-texts.js?v=20261112-1"></script>
 <script src="client-signature-dossiers.js?v=20261112-1"></script>
 <script src="flux-preview.js?v=20261113-1"></script>
-<script src="painel-flux.js?v=20261229-1"></script>
-<script src="app.js?v=20261229-flux-1"></script>
+<script src="painel-flux.js?v=20261229-2"></script>
+<script src="comando.js?v=20261229-1"></script>
+<script src="app.js?v=20261229-comando-1"></script>
 </body>
 </html>
