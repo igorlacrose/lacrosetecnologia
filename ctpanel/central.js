@@ -124,10 +124,15 @@ async function lerDespesas(){
   if(data.length>=1000)throw new Error('lista cortada');
   return data;
 }
+// Lê todas as fichas: uma lista cortada faria o formulário apagar o contato de quem ficou de fora.
 async function lerFichas(){
-  const {data,error}=await sb.from('central_fichas').select('email,nome,telefone,observacao').limit(1000);
-  if(error)throw error;
-  return data;
+  const todas=[];
+  for(let de=0;;de+=500){
+    const {data,error}=await sb.from('central_fichas').select('email,nome,telefone,observacao').order('email').range(de,de+499);
+    if(error)throw error;
+    todas.push(...data);
+    if(data.length<500)return todas;
+  }
 }
 async function carregar(){
   const minha=++carga;
