@@ -261,13 +261,15 @@ const despesas=()=>window.LKZFinanceiro.despesasDre(dados.lanc);
 // Financeiro = o que foi lançado aqui + o que o dono lançou na conta dele no app (só consulta).
 function lancamentos(){
   const app=dados.flux?.meus?.estado==='ok'?window.LKZFinanceiro.doApp(dados.flux.meus.lancamentos,hoje()):null;
-  return dados.lanc===null&&app===null?null:[...(dados.lanc||[]),...(app||[])];
+  const asaas=dados.flux?.financeiro?.estado==='ok'?window.LKZFinanceiro.doAsaas(dados.flux.clientes):null;
+  return dados.lanc===null&&app===null&&asaas===null?null:[...(dados.lanc||[]),...(app||[]),...(asaas||[])];
 }
 function avisoFinanceiro(){
   if(dados.consultando)return '';
   const e=dados.flux?.meus?.estado;
   return [dados.lanc===null?'Os lançamentos feitos neste painel não puderam ser lidos (ou ainda não foram ativados no banco).':'',
-    e==='ok'?'':e==='sem_conta'?'Nenhuma conta do app usa o e-mail deste login.':e==='falha'||!dados.flux?'Os lançamentos do seu app não puderam ser lidos agora.':'Os lançamentos do seu app aguardam a atualização do servidor.'].filter(Boolean).join(' ');
+    e==='ok'?'':e==='sem_conta'?'Nenhuma conta do app usa o e-mail deste login.':e==='falha'||!dados.flux?'Os lançamentos do seu app não puderam ser lidos agora.':'Os lançamentos do seu app aguardam a atualização do servidor.',
+    dados.flux?.financeiro?.estado==='sem_dados'?'Recebimentos do Asaas não ligados: falta cadastrar a chave só de leitura no servidor.':dados.flux?.financeiro?.estado==='falha'?'Os recebimentos do Asaas não puderam ser lidos agora.':''].filter(Boolean).join(' ');
 }
 const financeiro=window.LKZFinanceiro.criar({h,brl,dataBR,hoje,selo,cartao:(...a)=>cartao(...a),abrirDlg:(...a)=>abrirDlg(...a),fechar:()=>fechar(),desenhar:()=>desenhar(),
   sb:()=>sb,lista:()=>lancamentos(),aviso:()=>avisoFinanceiro(),guardado:()=>dados.flux?.meus?.estado==='ok'?dados.flux.meus.guardado:null,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto});

@@ -25,8 +25,18 @@ function resumo(lista,mes,dia){
 // Lançamentos da conta do próprio dono no app: entram como Pessoal e são só para consulta aqui.
 function doApp(lista,dia){
   return (Array.isArray(lista)?lista:[]).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x?.date)&&['income','expense'].includes(x.type)&&Number.isSafeInteger(x.cents)&&x.cents>0)
-    .map(x=>({id:'app:'+x.id,app:true,escopo:'pessoal',tipo:x.type==='income'?'entrada':'saida',descricao:String(x.description||''),categoria:String(x.category||'')||'Outros',
+    .map(x=>({id:'app:'+x.id,fonte:'do seu app',escopo:'pessoal',tipo:x.type==='income'?'entrada':'saida',descricao:String(x.description||''),categoria:String(x.category||'')||'Outros',
       centavos:x.cents,vencimento:x.date,pago_em:x.date<=dia?x.date:null}));
+}
+// Cobranças de assinaturas lidas do Asaas: entram como Empresa, pelo valor bruto, só para consulta.
+function doAsaas(clientes){
+  const data=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
+  return (clientes||[]).flatMap((c,i)=>(c.pagamentos||[]).map((p,j)=>{
+    const pago=p.situacao==='pago'&&data(p.pago_em)?p.pago_em:null,venc=data(p.vencimento)?p.vencimento:pago;
+    if(!venc||!(Number(p.valor)>0)||!(pago||['pendente','atrasado'].includes(p.situacao)))return null;
+    return{id:'asaas:'+i+':'+j,fonte:'do Asaas',escopo:'empresa',tipo:'entrada',descricao:'Assinatura · '+(c.nome||c.email||'cliente'),categoria:'Assinaturas',
+      centavos:Math.round(Number(p.valor)*100),vencimento:venc,pago_em:pago};
+  }).filter(Boolean));
 }
 // Saídas pagas da empresa viram as despesas do DRE.
 const despesasDre=lista=>lista===null?null:lista.filter(x=>x.escopo==='empresa'&&x.tipo==='saida'&&x.pago_em)
@@ -94,9 +104,9 @@ function criar(u){
     return h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:640px'},h('thead',{},h('tr',{},h('th',{},'Data'),h('th',{},'Descrição'),h('th',{class:'n'},'Valor'),h('th',{},'Situação'),h('th',{class:'nao-imprime'},''))),
       h('tbody',{},linhas.length?linhas.map(x=>{
         const entrada=x.tipo==='entrada',situ=x.pago_em?['ok',entrada?'Recebido':'Pago']:x.vencimento<dia?['warn','Vencido']:['nd','Em aberto'];
-        return h('tr',{},h('td',{},u.dataBR(x.pago_em||x.vencimento)),h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.categoria+' · '+(x.escopo==='empresa'?'Empresa':'Pessoal')+(x.app?' · do seu app':''))),
+        return h('tr',{},h('td',{},u.dataBR(x.pago_em||x.vencimento)),h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.categoria+' · '+(x.escopo==='empresa'?'Empresa':'Pessoal')+(x.fonte?' · '+x.fonte:''))),
           h('td',{class:'n'},(entrada?'+ ':'− ')+din(x.centavos)),h('td',{},u.selo(situ[0],situ[1])),
-          h('td',{class:'nao-imprime acoes-linha'},x.app?h('span',{class:'note'},'Editar no app'):[h('button',{class:'btn',type:'button',onclick:()=>void mudar(x.id,{pago_em:x.pago_em?null:dia})},x.pago_em?'Reabrir':entrada?'Recebi':'Paguei'),
+          h('td',{class:'nao-imprime acoes-linha'},x.fonte?h('span',{class:'note'},'Só consulta'):[h('button',{class:'btn',type:'button',onclick:()=>void mudar(x.id,{pago_em:x.pago_em?null:dia})},x.pago_em?'Reabrir':entrada?'Recebi':'Paguei'),
             h('button',{class:'btn',type:'button',onclick:()=>editar(x)},'Editar'),
             h('button',{class:'btn',type:'button',onclick:()=>{if(window.confirm('Excluir "'+x.descricao+'"?'))void mudar(x.id,{excluido_em:new Date().toISOString()})}},'Excluir')]));
       }):h('tr',{},h('td',{colSpan:5},vazio)))));
@@ -138,5 +148,5 @@ function criar(u){
   }
   return{tela,limpar(){aba='resumo';escopo='tudo';mes=''},abrir(a){aba=a;mes=''}};
 }
-window.LKZFinanceiro={criar,ler,resumo,somarMeses,doApp,despesasDre,centavos};
+window.LKZFinanceiro={criar,ler,resumo,somarMeses,doApp,doAsaas,despesasDre,centavos};
 })();
