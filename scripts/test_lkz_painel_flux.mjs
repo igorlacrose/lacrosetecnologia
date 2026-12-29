@@ -36,7 +36,13 @@ test('DRE não inventa resultado, impostos nem despesas',()=>{
     assert.equal(linhas.find(l=>l.celulas[0]===nome).celulas.slice(1).join(),'sem dados,sem dados');
   assert.ok(ctx.window.LKZComando.linhasDre(null).every(l=>l.celulas[1]==='sem dados'));
 });
-test('CSP libera apenas a função de resumo do FluX',()=>{
+test('cadastro: sem HTML por texto, sem segredo, sem senha e sem guardar nada',()=>{
+  const a=readFileSync('admin/acessos.js','utf8');
+  assert.doesNotMatch(a,/innerHTML|insertAdjacentHTML|eval\(|localStorage|sessionStorage/);
+  assert.doesNotMatch(a,/sb_secret_|service_role|\$aact_|type='password'|password:/);
+  assert.equal((a.match(/fetcher\(URL_/g)||[]).length,1);
+});
+test('CSP libera apenas as duas funções do painel no FluX',()=>{
   const connect=html.match(/connect-src ([^;]+);/)[1];
-  assert.equal(connect.split(' ').filter(u=>u.includes('yfhzzqtojoldvjrztqxz')).join(),'https://yfhzzqtojoldvjrztqxz.supabase.co/functions/v1/painel-resumo');
+  assert.equal(connect.split(' ').filter(u=>u.includes('yfhzzqtojoldvjrztqxz')).join(),'https://yfhzzqtojoldvjrztqxz.supabase.co/functions/v1/painel-resumo,https://yfhzzqtojoldvjrztqxz.supabase.co/functions/v1/painel-acesso');
 });
