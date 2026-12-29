@@ -144,3 +144,8 @@ dialog label.marca{display:flex;align-items:center;gap:8px;font-size:14px;color:
 .valores{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}
 .valores[hidden],.liberar[hidden]{display:none}
 .liberar{border:1px solid var(--line,#d5dee7);border-radius:12px;padding:10px 12px}
+.mes{width:auto;min-width:160px}
+.bar-cli{flex-wrap:wrap}
+.acoes-linha{white-space:nowrap}.acoes-linha .btn{margin-right:4px}
+.cat{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-bottom:10px;font-size:14px}
+.cat i{grid-column:1/-1;height:6px;border-radius:6px;background:var(--des)}

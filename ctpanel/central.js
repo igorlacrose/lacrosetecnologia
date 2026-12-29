@@ -10,13 +10,13 @@ const $=id=>document.getElementById(id);
 const PLANOS={mensal:'Mensal',anual:'Anual',cortesia:'Cortesia'};
 const SITUACOES={ativo:['ok','Ativo'],vencido:['warn','Vencido'],bloqueado:['nd','Bloqueado']};
 const NOMES_MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-const TELAS={geral:'Visão consolidada',clientes:'Clientes',dre:'DRE gerencial',despesas:'Despesas',rel:'Relatórios',fontes:'Fontes de dados',flux:'LKZ FluX'};
+const TELAS={geral:'Visão consolidada',clientes:'Clientes',dre:'DRE gerencial',financeiro:'Financeiro',rel:'Relatórios',fontes:'Fontes de dados',flux:'LKZ FluX'};
 const CHAVES={geral:'receita faturamento grafico saude atencao atraso indicadores resumo inicio painel',clientes:'cadastro cadastrar assinante assinatura plano acesso cortesia vencimento',
-  dre:'resultado lucro prejuizo margem impostos custos demonstrativo',despesas:'lancar gasto imposto custo marketing conta pagar',rel:'exportar pdf imprimir resumo',
+  dre:'resultado lucro prejuizo margem impostos custos demonstrativo',financeiro:'contas a pagar receber boleto despesas gasto dinheiro saldo extrato pessoal empresa imposto marketing',rel:'exportar pdf imprimir resumo',
   fontes:'integracoes asaas banco configuracao',flux:'financas assinatura pix produto'};
 
 let user=null,factorId=null,challengeId=null,ultimaAcao=0,relogio=null;
-let dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:null,catalogo:[]},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
+let dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
 let oculto=false;
 try{oculto=localStorage.getItem('lkz-adm-ocultar-valores')==='1'}catch{/* preferência opcional */}
 
@@ -65,7 +65,7 @@ const temHistorico=()=>Array.isArray(dados.flux?.financeiro?.historico);
 /* ---------- login, MFA e inatividade ---------- */
 function mostrarLogin(texto){
   user=null;carga++;clearTimeout(relogio);
-  dados={flux:null,erro:'',despesas:null,erroDespesas:'',cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';
+  dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';financeiro.limpar();
   if($('dlg').open)$('dlg').close();
   $('dlg').replaceChildren();$('view').replaceChildren();
   $('app').hidden=true;$('mfaScreen').hidden=true;$('auth').hidden=false;
@@ -133,13 +133,6 @@ function entrar(u){
 }
 
 /* ---------- dados ---------- */
-async function lerDespesas(){
-  const {data,error}=await sb.from('central_despesas').select('id,data,categoria,descricao,valor').is('excluida_em',null)
-    .gte('data',C.meses(hoje(),12)[0]+'-01').order('data',{ascending:false}).limit(1000);
-  if(error)throw error;
-  if(data.length>=1000)throw new Error('lista cortada');
-  return data;
-}
 // Lê o cadastro inteiro: uma lista cortada faria um cliente existente parecer novo.
 async function lerCadastro(){
   const todos=[];
@@ -158,12 +151,11 @@ async function rpc(nome,args){
 async function carregar(){
   const minha=++carga;
   $('sub').textContent='Consultando…';
-  const [f,d,k,m,cat]=await Promise.allSettled([window.LKZPainelFlux.buscar({sb}),lerDespesas(),lerCadastro(),rpc('lkz_adm_list_contract_drafts'),rpc('lkz_adm_catalog_and_contract',{p_contact:null})]);
+  const [f,d,k,m,cat]=await Promise.allSettled([window.LKZPainelFlux.buscar({sb}),window.LKZFinanceiro.ler(sb),lerCadastro(),rpc('lkz_adm_list_contract_drafts'),rpc('lkz_adm_catalog_and_contract',{p_contact:null})]);
   if(minha!==carga||!user)return; // saiu ou pediu outra atualização
   dados.flux=f.status==='fulfilled'?f.value:null;
   dados.erro=f.status==='fulfilled'?'':f.reason.message;
-  dados.despesas=d.status==='fulfilled'?d.value:null;
-  dados.erroDespesas=d.status==='fulfilled'?'':'O lançamento de despesas ainda não está disponível.';
+  dados.lanc=d.status==='fulfilled'?d.value:null;dados.consultando=false;
   dados.cadastro=k.status==='fulfilled'?k.value:null;
   dados.minutas=m.status==='fulfilled'&&Array.isArray(m.value)?m.value:null; // falha não vira lista vazia
   dados.catalogo=cat.status==='fulfilled'&&Array.isArray(cat.value?.catalog)?cat.value.catalog:[];
@@ -178,20 +170,21 @@ function indicadores(t){
   return h('div',{class:'grid kpis'},
     cartao('Receita bruta',brl(t.bruta),t.bruta===null?'sem histórico neste período':'recebida no Asaas'),
     cartao('Receita líquida',brl(t.liquida),t.liquida===null?'—':'após tarifas'),
-    cartao('Despesas',brl(t.despesas),t.despesas===null?'nenhuma lançada':'lançadas no painel'),
+    cartao('Despesas',brl(t.despesas),t.despesas===null?'nenhuma da empresa paga':'da empresa, no Financeiro'),
     cartao('Resultado',brl(t.resultado),t.margem===null?'precisa de receita e despesas':'margem '+pct(t.margem)),
     cartao('Em atraso',brl(ok?f.atrasado:null),ok?f.cobrancas_atrasadas+' cobrança(s)':'—'));
 }
 function grafico(){
   if(!temHistorico())return h('div',{class:'card'},h('h3',{},'Receita × despesas · 12 meses'),h('p',{class:'note'},'Histórico ainda não disponível. Aparece depois que a leitura do FluX for atualizada no servidor.'));
-  const d=C.meses(hoje(),12).map(m=>({m,r:C.receitaDoMes(dados.flux,m).bruto,d:(dados.despesas||[]).filter(x=>x.data.startsWith(m)).reduce((a,x)=>a+Number(x.valor),0)}));
+  const gastos=despesas();
+  const d=C.meses(hoje(),12).map(m=>({m,r:C.receitaDoMes(dados.flux,m).bruto,d:(gastos||[]).filter(x=>x.data.startsWith(m)).reduce((a,x)=>a+Number(x.valor),0)}));
   const max=Math.max(10,...d.map(x=>Math.max(x.r,x.d))),passo=Math.pow(10,Math.floor(Math.log10(max))),topo=Math.ceil(max/passo*2)/2*passo;
   const x0=54,y0=218,alt=200,cw=(720-x0-6)/12,bw=Math.min(18,cw/2-5);
   const svg=s('svg',{class:'chart',viewBox:'0 0 720 244',role:'img','aria-label':'Receita e despesas por mês',style:'min-width:520px'});
   for(let i=0;i<=4;i++){const y=y0-alt*i/4;svg.append(s('line',{class:'grid-l',x1:x0,x2:720,y1:y,y2:y}),s('text',{x:x0-8,y:y+4,'text-anchor':'end'},oculto?'••':(topo*i/4).toLocaleString('pt-BR',{maximumFractionDigits:0})))}
   d.forEach((x,k)=>{
     const c=x0+cw*k+cw/2,rotulo=NOMES_MES[Number(x.m.slice(5))-1];
-    const tip=rotulo+' '+x.m.slice(0,4)+'\nReceita '+brl(x.r)+'\nDespesas '+(dados.despesas?brl(x.d):'sem dados');
+    const tip=rotulo+' '+x.m.slice(0,4)+'\nReceita '+brl(x.r)+'\nDespesas '+(gastos?brl(x.d):'sem dados');
     for(const [px,v,cor] of [[c-bw-1,x.r,'rec'],[c+1,x.d,'des']]){
       const a=v/topo*alt,r=Math.min(4,a);
       svg.append(s('path',{class:'bar',style:'--i:'+k,fill:'var(--'+cor+')',d:`M${px} ${y0}V${y0-a+r}q0-${r} ${r}-${r}h${bw-2*r}q${r} 0 ${r} ${r}V${y0}Z`,'data-tip':tip}));
@@ -207,11 +200,12 @@ function cartaoSaude(t){
     h('div',{class:'health','aria-hidden':'true'},h('i',{style:'flex:1;background:var(--'+x.c+')'})),h('div',{class:'hl'},h('span',{},selo(x.c,x.s),' '+x.p)));
 }
 function alertas(){
-  const l=C.atencao(clientes(),hoje());
+  const l=C.atencao(clientes(),hoje()),vencidas=(dados.lanc||[]).filter(x=>!x.pago_em&&x.vencimento<hoje()).length;
   return h('div',{class:'card'},h('h3',{},'Precisa da sua atenção'),
+    vencidas?h('button',{class:'alert',type:'button',onclick:()=>{financeiro.abrir('resumo');ir('financeiro')}},selo('warn','Contas'),h('span',{},h('b',{},vencidas+' conta(s) vencida(s)'),h('br'),'Ver no Financeiro.')):null,
     l.length?l.map(a=>h('button',{class:'alert',type:'button',onclick:()=>ficha(a.indice)},selo('warn',a.rotulo),
       h('span',{},h('b',{},a.c.nome||a.c.email||'Sem e-mail'),h('br'),a.dias===undefined?'Venceu em '+dataBR(a.c.valido_ate)+'.':'Vence em '+a.dias+' dia(s).')))
-    :h('p',{class:'note'},dados.flux?'Nada pendente.':'Sem dados.'));
+    :vencidas?null:h('p',{class:'note'},dados.flux?'Nada pendente.':'Sem dados.'));
 }
 const FILTROS={todos:['Todos',()=>true],pagantes:['Pagantes',c=>c.assinatura!=='cortesia'&&c.situacao==='ativo'],cortesias:['Cortesias',c=>c.assinatura==='cortesia'],
   vencidos:['Vencidos',c=>c.situacao==='vencido'],bloqueados:['Bloqueados',c=>c.situacao==='bloqueado']};
@@ -257,40 +251,20 @@ function telaClientes(){
     cartao('Cortesias FluX',n(c=>c.assinatura==='cortesia'),'sem cobrança no Asaas')),quadroClientes()];
 }
 function tabelaDre(){
-  const t=C.dre(dados.flux,dados.despesas,lista());
+  const t=C.dre(dados.flux,despesas(),lista());
   const linhas=[['Receita bruta',t.bruta],['(-) Tarifas de pagamento',t.taxas],['Receita líquida',t.liquida,1],['(-) Impostos',t.imposto],['(-) Custos do serviço',t.custo],
     ['(-) Despesas operacionais',t.operacional],['(-) Marketing',t.marketing],['Resultado',t.resultado,1]];
   return h('div',{class:'card'},h('h3',{},'DRE gerencial · LKZ FluX'),h('div',{class:'scroll'},h('table',{},h('tbody',{},linhas.map(([n,v,tot])=>h('tr',{class:tot?'tot':''},h('td',{},n),h('td',{},brl(v))))))),
     h('p',{class:'note'},'Regime de caixa. Visão de gestão, não substitui a contabilidade.'));
 }
-function telaDespesas(){
-  if(!dados.despesas)return [h('div',{class:'card'},h('h3',{},'Despesas'),h('p',{class:'note'},dados.erroDespesas||'Consultando…'))];
-  const data=h('input',{class:'campo',type:'date',required:true,value:hoje(),max:hoje(),'aria-label':'Data'});
-  const cat=h('select',{class:'campo','aria-label':'Categoria'},Object.entries(C.CATEGORIAS).map(([v,t])=>h('option',{value:v},t)));
-  const desc=h('input',{class:'campo',required:true,minLength:2,maxLength:120,placeholder:'Descrição (ex.: Cloudflare)','aria-label':'Descrição'});
-  const valor=h('input',{class:'campo',type:'number',required:true,min:'0.01',max:'9999999',step:'0.01',placeholder:'Valor (R$)','aria-label':'Valor'});
-  const aviso=h('p',{class:'down',role:'alert'}),botao=h('button',{class:'prim'},'Lançar');
-  const form=h('form',{class:'lanca',autocomplete:'off',onsubmit:async e=>{
-    e.preventDefault();botao.disabled=true;aviso.textContent='';
-    const {error}=await sb.from('central_despesas').insert({data:data.value,categoria:cat.value,descricao:desc.value.trim(),valor:Number(valor.value)});
-    if(error){aviso.textContent='Não foi possível lançar. Atualize antes de repetir.';botao.disabled=false;return}
-    await carregar();
-  }},data,cat,desc,valor,botao);
-  const excluir=async d=>{
-    if(!window.confirm('Excluir a despesa "'+d.descricao+'"?'))return;
-    const {error}=await sb.from('central_despesas').update({excluida_em:new Date().toISOString()}).eq('id',d.id);
-    if(error)window.alert('Não foi possível excluir.');else await carregar();
-  };
-  return [h('div',{class:'card'},h('h3',{},'Despesas dos últimos 12 meses'),form,aviso,h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:620px'},
-    h('thead',{},h('tr',{},h('th',{},'Data'),h('th',{},'Categoria'),h('th',{},'Descrição'),h('th',{class:'n'},'Valor'),h('th',{class:'nao-imprime'},''))),
-    h('tbody',{},dados.despesas.length?dados.despesas.map(d=>h('tr',{},h('td',{},dataBR(d.data)),h('td',{},C.CATEGORIAS[d.categoria]||d.categoria),h('td',{},d.descricao),h('td',{class:'n'},brl(d.valor)),
-      h('td',{class:'nao-imprime'},h('button',{class:'btn',type:'button',onclick:()=>excluir(d)},'Excluir')))):h('tr',{},h('td',{colSpan:5},'Nenhuma despesa lançada.'))))))];
-}
+const despesas=()=>window.LKZFinanceiro.despesasDre(dados.lanc);
+const financeiro=window.LKZFinanceiro.criar({h,brl,dataBR,hoje,selo,cartao:(...a)=>cartao(...a),abrirDlg:(...a)=>abrirDlg(...a),fechar:()=>fechar(),desenhar:()=>desenhar(),
+  sb:()=>sb,lista:()=>dados.lanc,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto});
 const atalho=(destino,titulo,texto)=>h('button',{class:'op',type:'button',onclick:()=>ir(destino)},h('strong',{},titulo),h('small',{},texto));
 function telaFontes(){
   const f=dados.flux?.financeiro;
   const linhas=[['Clientes e validade','Banco do FluX, pelo servidor',dados.flux?'Ligado':'Falhou'],['Recebimentos do mês','Asaas (somente leitura)',f?.estado==='ok'?'Ligado':'Indisponível'],
-    ['Histórico de 12 meses','Asaas (somente leitura)',temHistorico()?'Ligado':'Aguarda atualização do servidor'],['Despesas e impostos','Lançamento neste painel',dados.despesas?'Ligado':'Aguarda ativação'],['Cadastro, sistemas e valores','Banco do LKZ ADM',dados.cadastro?'Ligado':'Falhou']];
+    ['Histórico de 12 meses','Asaas (somente leitura)',temHistorico()?'Ligado':'Aguarda atualização do servidor'],['Financeiro (pagar, receber, despesas)','Lançamento neste painel',dados.lanc?'Ligado':'Aguarda ativação'],['Cadastro, sistemas e valores','Banco do LKZ ADM',dados.cadastro?'Ligado':'Falhou']];
   return h('div',{class:'card'},h('h3',{},'De onde vêm os números'),h('div',{class:'scroll'},h('table',{class:'esq'},h('thead',{},h('tr',{},h('th',{},'Dado'),h('th',{},'Fonte'),h('th',{},'Situação'))),
     h('tbody',{},linhas.map(l=>h('tr',{},l.map(x=>h('td',{},x))))))),h('p',{class:'note'},'O painel não transfere, não paga, não saca e não estorna.'));
 }
@@ -456,21 +430,21 @@ function ir(destino){rota=destino;fecharBusca();desenhar();window.scrollTo(0,0)}
 let anterior='';
 function desenhar(){
   if(!user)return;
-  const x=C.saude(dados.flux,C.dre(dados.flux,dados.despesas,lista()));
+  const x=C.saude(dados.flux,C.dre(dados.flux,despesas(),lista()));
   const item=(id,dot)=>h('button',{type:'button','aria-current':rota===id?'page':false,onclick:()=>ir(id)},dot?h('span',{class:'dot '+dot}):null,TELAS[id]);
-  $('nav').replaceChildren(...['geral','clientes','dre','despesas','rel','fontes'].map(id=>item(id)),h('h2',{},'Operações'),item('flux',x.c));
+  $('nav').replaceChildren(...['geral','financeiro','clientes','dre','rel','fontes'].map(id=>item(id)),h('h2',{},'Operações'),item('flux',x.c));
   $('title').textContent=TELAS[rota];
   $('sub').textContent=dados.erro||(dados.flux?'Atualizado em '+new Date(dados.flux.atualizado_em).toLocaleString('pt-BR'):'Consultando…');
-  const t=C.dre(dados.flux,dados.despesas,lista());
+  const t=C.dre(dados.flux,despesas(),lista());
   let v;
   if(rota==='geral')v=[indicadores(t),cartaoSaude(t),h('div',{class:'grid two'},grafico(),alertas())];
   else if(rota==='clientes')v=telaClientes();
   else if(rota==='dre')v=[tabelaDre()];
-  else if(rota==='despesas')v=telaDespesas();
-  else if(rota==='rel')v=[h('div',{class:'grid ops'},atalho('dre','DRE gerencial','Receita, despesas e resultado.'),atalho('geral','Resumo executivo','Indicadores, saúde e alertas.'),atalho('clientes','Clientes','Assinaturas e validade.'),atalho('despesas','Despesas','Lançamentos de 12 meses.'))];
+  else if(rota==='financeiro')v=financeiro.tela();
+  else if(rota==='rel')v=[h('div',{class:'grid ops'},atalho('dre','DRE gerencial','Receita, despesas e resultado.'),atalho('geral','Resumo executivo','Indicadores, saúde e alertas.'),atalho('clientes','Clientes','Assinaturas e validade.'),atalho('financeiro','Financeiro','Contas a pagar, a receber e extrato.'))];
   else if(rota==='fontes')v=[telaFontes()];
   else v=[cartaoSaude(t),indicadores(t),h('div',{class:'grid two'},grafico(),tabelaDre()),quadroClientes()];
-  if(['geral','clientes','dre','despesas','flux'].includes(rota))v.push(h('button',{class:'btn nao-imprime',type:'button',onclick:()=>window.print()},'Imprimir ou salvar PDF'));
+  if(['geral','clientes','dre','financeiro','flux'].includes(rota))v.push(h('button',{class:'btn nao-imprime',type:'button',onclick:()=>window.print()},'Imprimir ou salvar PDF'));
   const alvo=$('view');alvo.replaceChildren(...v);
   alvo.classList.toggle('anim',rota!==anterior);
   if(rota!==anterior)alvo.querySelectorAll('.card,.op').forEach((el,i)=>{el.style.setProperty('--i',Math.min(i,12));el.classList.add('enter');el.addEventListener('animationend',()=>el.classList.remove('enter'),{once:true})});
