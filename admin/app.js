@@ -328,7 +328,8 @@ const titles={
   conversations:['Atendimentos','Organize as conversas, identifique clientes e gerencie o histórico.'],
   followups:['Agenda de retornos','Agende, reagende, conclua e acompanhe seus retornos aqui.'],
   approvals:['Aprovações e exceções','Decisões humanas do fluxo comercial.'],
-  settings:['Configurações','Sessão e gestão de acesso.']
+  settings:['Configurações','Sessão e gestão de acesso.'],
+  flux:['LKZ FluX','Assinantes e recebimentos, somente leitura.']
 };
 const mobileMenu=el('mobileMenu'),sidebarBackdrop=el('sidebarBackdrop');
 function setMenu(open){
@@ -340,7 +341,11 @@ sidebarBackdrop?.addEventListener('click',()=>setMenu(false));
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view(b.dataset.view);setMenu(false)});
 function view(v){currentView=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));el('title').textContent=titles[v][0];el('subtitle').textContent=titles[v][1];render(v)}
 function k(l,v,m){return '<article class="kpi"><span>'+l+'</span><strong>'+v+'</strong><small>'+m+'</small></article>'}
-function render(v){return {overview,crm,oca,systems,clients,finance,usage,tasks,commercial,leads,conversations,followups,approvals,settings}[v]()}
+function render(v){return {overview,crm,oca,systems,clients,finance,usage,tasks,commercial,leads,conversations,followups,approvals,settings,flux}[v]()}
+function flux(){
+  if(window.LKZPainelFlux)void window.LKZPainelFlux.mount({target:el('content'),sb});
+  else el('content').textContent='Painel do FluX indisponível. Atualize a página.';
+}
 
 function dailyBrief(data, now=Date.now()){
   const dates=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bahia',dateStyle:'short'});
