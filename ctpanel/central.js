@@ -65,7 +65,7 @@ const temHistorico=()=>Array.isArray(dados.flux?.financeiro?.historico);
 /* ---------- login, MFA e inatividade ---------- */
 function mostrarLogin(texto){
   user=null;carga++;clearTimeout(relogio);
-  dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';financeiro.limpar();
+  dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';financeiro.limpar();bancos.limpar();
   if($('dlg').open)$('dlg').close();
   $('dlg').replaceChildren();$('view').replaceChildren();
   $('app').hidden=true;$('mfaScreen').hidden=true;$('auth').hidden=false;
@@ -271,8 +271,9 @@ function avisoFinanceiro(){
     e==='ok'?'':e==='sem_conta'?'Nenhuma conta do app usa o e-mail deste login.':e==='falha'||!dados.flux?'Os lançamentos do seu app não puderam ser lidos agora.':'Os lançamentos do seu app aguardam a atualização do servidor.',
     dados.flux?.financeiro?.estado==='sem_dados'?'Recebimentos do Asaas não ligados: falta cadastrar a chave só de leitura no servidor.':dados.flux?.financeiro?.estado==='falha'?'Os recebimentos do Asaas não puderam ser lidos agora.':''].filter(Boolean).join(' ');
 }
+const bancos=window.LKZBancos.criar({h,brl,dataBR,cartao:(...a)=>cartao(...a),desenhar:()=>desenhar(),sb:()=>sb});
 const financeiro=window.LKZFinanceiro.criar({h,brl,dataBR,hoje,selo,cartao:(...a)=>cartao(...a),abrirDlg:(...a)=>abrirDlg(...a),fechar:()=>fechar(),desenhar:()=>desenhar(),
-  sb:()=>sb,lista:()=>lancamentos(),aviso:()=>avisoFinanceiro(),guardado:()=>dados.flux?.meus?.estado==='ok'?dados.flux.meus.guardado:null,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto});
+  sb:()=>sb,lista:()=>lancamentos(),aviso:()=>avisoFinanceiro(),guardado:()=>dados.flux?.meus?.estado==='ok'?dados.flux.meus.guardado:null,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto,bancos:m=>bancos.tela(m)});
 const atalho=(destino,titulo,texto)=>h('button',{class:'op',type:'button',onclick:()=>ir(destino)},h('strong',{},titulo),h('small',{},texto));
 function telaFontes(){
   const f=dados.flux?.financeiro;

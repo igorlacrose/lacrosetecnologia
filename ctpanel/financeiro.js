@@ -131,14 +131,15 @@ function criar(u){
     const l=doEscopo(),r=resumo(l,mes,u.hoje()),fim=somarMeses(mes+'-01',1);
     const sel=h('input',{class:'campo mes',type:'month',value:mes,'aria-label':'Mês',onchange:e=>{if(e.target.value){mes=e.target.value;u.desenhar()}}});
     const topo=h('div',{class:'card nao-imprime'},h('div',{class:'bar-cli'},sel,
-      h('button',{class:'prim',type:'button',onclick:()=>editar(null,aba==='receber'?'entrada':'saida')},'+ Novo lançamento'),
-      h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV')),
+      aba==='bancos'?null:h('button',{class:'prim',type:'button',onclick:()=>editar(null,aba==='receber'?'entrada':'saida')},'+ Novo lançamento'),
+      aba==='bancos'?null:h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV')),
       u.aviso()?h('p',{class:'note',role:'status'},u.aviso()):null,
-      botoes('Área',[['resumo','Resumo'],['pagar','A pagar'],['receber','A receber'],['extrato','Extrato']],aba,v=>{aba=v;u.desenhar()}),
-      botoes('De quem',[['tudo','Tudo'],['pessoal','Pessoal'],['empresa','Empresa']],escopo,v=>{escopo=v;u.desenhar()}));
+      botoes('Área',[['resumo','Resumo'],['pagar','A pagar'],['receber','A receber'],['extrato','Extrato'],['bancos','Bancos']],aba,v=>{aba=v;u.desenhar()}),
+      aba==='bancos'?null:botoes('De quem',[['tudo','Tudo'],['pessoal','Pessoal'],['empresa','Empresa']],escopo,v=>{escopo=v;u.desenhar()}));
     const abertos=t=>l.filter(x=>x.tipo===t&&!x.pago_em&&x.vencimento<fim);
     let corpo;
-    if(aba==='resumo')corpo=[h('div',{class:'grid kpis'},u.cartao('Resultado do mês',din(r.realizado),'entrou '+din(r.entrou)+' · saiu '+din(r.saiu)),
+    if(aba==='bancos')corpo=u.bancos(mes);
+    else if(aba==='resumo')corpo=[h('div',{class:'grid kpis'},u.cartao('Resultado do mês',din(r.realizado),'entrou '+din(r.entrou)+' · saiu '+din(r.saiu)),
       u.cartao('A receber',din(r.receber),'até o fim do mês'),u.cartao('A pagar',din(r.pagar),'até o fim do mês'),u.cartao('Previsão do mês',din(r.previsto),'se tudo em aberto se confirmar'),
       escopo!=='empresa'&&u.guardado()!==null?u.cartao('Guardado na meta',din(u.guardado()),'do seu app'):null),
       h('div',{class:'grid two'},h('div',{class:'card'},h('h3',{},'Vencidos ('+r.vencidos.length+')'),tabela(r.vencidos,'Nada vencido.')),categorias(l))];

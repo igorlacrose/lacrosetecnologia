@@ -81,7 +81,8 @@ jobs:
           node --check ctpanel/central.js
           node --check ctpanel/calculos.js
           node --check ctpanel/financeiro.js
-          node --test scripts/test_ctpanel.mjs
+          node --check ctpanel/bancos.js
+          node --test scripts/test_ctpanel.mjs scripts/test_bancos.mjs
 
       - name: Testar regressões do LKZ ADM
         run: node scripts/lkz_adm_regression_check.cjs
