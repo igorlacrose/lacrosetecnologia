@@ -5,7 +5,3 @@
 # Do not copy this setting to administrative or operational Edge Functions.
 [functions.oca-interpret]
 verify_jwt = false
-
-# Saldos e extrato do dono (Open Finance): chamada pelo painel com o token do usuário.
-[functions.bancos-resumo]
-verify_jwt = true
