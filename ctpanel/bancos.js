@@ -54,7 +54,18 @@ function criar(u){
         t.doMes.length>300?h('p',{class:'note'},'Mostrando as 300 mais recentes; os totais consideram todas.'):null,
         h('p',{class:'note'},'Não somam com os seus lançamentos, para não contar em dobro. Transferências entre suas contas, aplicações e pagamento de fatura ficam fora dos totais. O banco atualiza cerca de uma vez por dia.'))];
   }
-  return{tela,limpar(){vez++;dados=null;erro='';consultando=false}};
+  // Resumo na Visão consolidada: os mesmos totais, sem misturar com o resultado da empresa.
+  function geral(mes){
+    const titulo=h('h3',{},'Meu dinheiro nos bancos');
+    if(!dados&&!erro){void carregar();return h('div',{class:'card',style:'margin-bottom:14px'},titulo,h('p',{class:'note',role:'status'},'Consultando os bancos…'))}
+    if(!dados)return h('div',{class:'card',style:'margin-bottom:14px'},titulo,h('p',{class:'note',role:'status'},erro),atualizar());
+    const t=totais(dados,mes),ruins=dados.conexoes.filter(c=>c.estado!=='ok').map(c=>c.banco);
+    return h('div',{style:'margin-bottom:14px'},h('div',{class:'grid kpis'},u.cartao('Saldo nos bancos',din(t.saldo),'contas, hoje'),u.cartao('Usado nos cartões',din(t.usado),'inclui parcelas'),
+      u.cartao('Limite livre',din(t.livre),'nos cartões'),u.cartao('Entrou no mês',din(t.entrou),'nas contas'),u.cartao('Gastos no mês',din(t.saiu),'contas e cartões')),
+      ruins.length?h('p',{class:'down',role:'alert'},'Fora dos totais, pois não foi possível ler ou precisa renovar: '+ruins.join(', ')+'.'):null,
+      dados.truncado?h('p',{class:'down',role:'alert'},'Há mais movimentações do que o painel carrega; os totais do mês podem estar incompletos.'):null);
+  }
+  return{tela,geral,limpar(){vez++;dados=null;erro='';consultando=false}};
 }
 window.LKZBancos={criar,totais};
 })();
