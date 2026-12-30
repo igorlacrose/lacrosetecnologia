@@ -17,7 +17,8 @@ function totais(dados,mes){
 }
 function criar(u){
   const {h}=u;
-  let dados=null,erro='',consultando=false,vez=0;
+  let dados=null,erro='',consultando=false,vez=0,aberta=false;
+  const CURTA=8;
   async function carregar(){
     if(consultando)return;
     const minha=++vez;consultando=true;erro='';
@@ -48,13 +49,26 @@ function criar(u){
           h('td',{},c.fatura?[u.dataBR(c.fatura.vencimento)+' · '+din(c.fatura.total),h('br'),h('span',{class:'note'},'mínimo '+din(c.fatura.minimo))]:'—'))),'Nenhuma conta encontrada.'),
         atualizar()),
       h('div',{class:'card'},h('h3',{},'Movimentações dos bancos'),
-        tab([['Data'],['Descrição'],['Valor',1]],t.doMes.slice(0,300).map(x=>h('tr',{},h('td',{},u.dataBR(x.data)),
+        tab([['Data'],['Descrição'],['Valor',1]],t.doMes.slice(0,aberta?300:CURTA).map(x=>h('tr',{},h('td',{},u.dataBR(x.data)),
           h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.banco+(x.cartao?' · cartão':'')+' · '+x.categoria+(x.pendente?' · pendente':'')+(x.interno?' · fora dos totais':''))),
           h('td',{class:'n'},(x.tipo==='entrada'?'+ ':'− ')+din(x.centavos)))),'Nenhuma movimentação neste mês.'),
-        t.doMes.length>300?h('p',{class:'note'},'Mostrando as 300 mais recentes; os totais consideram todas.'):null,
+        t.doMes.length>CURTA?h('button',{class:'btn nao-imprime',type:'button','aria-expanded':String(aberta),onclick:()=>{aberta=!aberta;u.desenhar()}},
+          aberta?'Encolher movimentações':'Ver todas ('+t.doMes.length+')'):null,
+        aberta&&t.doMes.length>300?h('p',{class:'note'},'Mostrando as 300 mais recentes; os totais consideram todas.'):null,
         h('p',{class:'note'},'Não somam com os seus lançamentos, para não contar em dobro. Transferências entre suas contas, aplicações e pagamento de fatura ficam fora dos totais. O banco atualiza cerca de uma vez por dia.'))];
   }
-  return{tela,limpar(){vez++;dados=null;erro='';consultando=false}};
+  // Resumo na Visão consolidada: os mesmos totais, sem misturar com o resultado da empresa.
+  function geral(mes){
+    const titulo=h('h3',{},'Meu dinheiro nos bancos');
+    if(!dados&&!erro){void carregar();return h('div',{class:'card',style:'margin-bottom:14px'},titulo,h('p',{class:'note',role:'status'},'Consultando os bancos…'))}
+    if(!dados)return h('div',{class:'card',style:'margin-bottom:14px'},titulo,h('p',{class:'note',role:'status'},erro),atualizar());
+    const t=totais(dados,mes),ruins=dados.conexoes.filter(c=>c.estado!=='ok').map(c=>c.banco);
+    return h('div',{style:'margin-bottom:14px'},h('div',{class:'grid kpis'},u.cartao('Saldo nos bancos',din(t.saldo),'contas, hoje'),u.cartao('Usado nos cartões',din(t.usado),'inclui parcelas'),
+      u.cartao('Limite livre',din(t.livre),'nos cartões'),u.cartao('Entrou no mês',din(t.entrou),'nas contas'),u.cartao('Gastos no mês',din(t.saiu),'contas e cartões')),
+      ruins.length?h('p',{class:'down',role:'alert'},'Os totais podem estar desatualizados ou incompletos. Falha na leitura ou autorização a renovar: '+ruins.join(', ')+'.'):null,
+      dados.truncado?h('p',{class:'down',role:'alert'},'Há mais movimentações do que o painel carrega; os totais do mês podem estar incompletos.'):null);
+  }
+  return{tela,geral,limpar(){vez++;dados=null;erro='';consultando=false}};
 }
 window.LKZBancos={criar,totais};
 })();
