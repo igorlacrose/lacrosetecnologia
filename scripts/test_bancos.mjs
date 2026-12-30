@@ -48,13 +48,16 @@ test('bancos: só leitura, sem segredo na resposta, paginação e totais',async(
   const ctx={window:{}};vm.createContext(ctx);vm.runInContext(readFileSync('ctpanel/bancos.js','utf8'),ctx);
   const t=ctx.window.LKZBancos.totais(r.corpo,'2026-12');
   assert.deepEqual([t.saldo,t.usado,t.livre,t.entrou,t.saiu],[0,10050,39950,0,918]);
+  const semLimite={...r.corpo,contas:[...r.corpo.contas,{tipo:'cartao',saldo:100,disponivel:null}]};
+  assert.equal(ctx.window.LKZBancos.totais(semLimite,'2026-12').livre,null);
 });
 test('bancos: datas e movimentos internos',()=>{
   assert.equal(dataLocal('2026-12-10T00:00:00.000Z'),'2026-12-10');
   assert.equal(dataLocal('2026-12-10T01:00:00Z'),'2026-12-09');
   assert.equal(dataLocal('x'),null);
   assert.equal(nomeBanco(['gold','Nu Pagamentos S.A.']),'Nubank');assert.equal(nomeBanco(['outro']),null);
-  assert.ok(interno({categoryId:'04000000'}));assert.ok(!interno({categoryId:'05070000',category:'Transfer - PIX'}));
+  assert.ok(interno({categoryId:'04000000'}));assert.ok(interno({categoryId:'03010000',category:'Automatic investment'}));
+  assert.ok(!interno({categoryId:'03060000',category:'Proceeds interests and dividends'}));assert.ok(!interno({categoryId:'05070000',category:'Transfer - PIX'}));
 });
 test('bancos: tela sem HTML por texto nem armazenamento no navegador',()=>{
   assert.doesNotMatch(readFileSync('ctpanel/bancos.js','utf8'),/innerHTML|insertAdjacentHTML|eval\(|localStorage|sessionStorage|PLUGGY|pluggy\.ai/);

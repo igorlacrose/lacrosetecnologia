@@ -5,10 +5,12 @@
 const MOTIVOS={sem_configuracao:'Falta cadastrar as chaves da Pluggy no servidor.',chave_recusada:'A Pluggy recusou a chave. Confira o Client ID e o Secret (o Secret vence a cada 180 dias).',
   indisponivel:'A Pluggy não respondeu agora. Tente de novo em instantes.'};
 const somaDe=l=>l.reduce((a,x)=>a+(x.centavos||0),0);
+// Um valor que o banco não informou torna o total desconhecido, nunca zero.
+const completo=(l,campo)=>l.some(x=>x[campo]===null||x[campo]===undefined)?null:l.reduce((a,x)=>a+x[campo],0);
 function totais(dados,mes){
   const doMes=dados.lancamentos.filter(x=>x.data.startsWith(mes)),validos=doMes.filter(x=>!x.interno);
   const contas=dados.contas.filter(c=>c.tipo==='conta'),cartoes=dados.contas.filter(c=>c.tipo==='cartao');
-  return{doMes,saldo:contas.reduce((a,c)=>a+(c.saldo||0),0),usado:cartoes.reduce((a,c)=>a+(c.saldo||0),0),livre:cartoes.reduce((a,c)=>a+(c.disponivel||0),0),
+  return{doMes,saldo:completo(contas,'saldo'),usado:completo(cartoes,'saldo'),livre:completo(cartoes,'disponivel'),
     entrou:somaDe(validos.filter(x=>x.tipo==='entrada'&&!x.cartao)),
     // Compra no cartão é gasto; estorno no cartão abate do gasto.
     saiu:somaDe(validos.filter(x=>x.tipo==='saida'))-somaDe(validos.filter(x=>x.tipo==='entrada'&&x.cartao))};

@@ -18,8 +18,9 @@ export const dataLocal=t=>{
 const centavos=v=>Number.isFinite(Number(v))&&v!==null&&v!==''?Math.round(Number(v)*100):null;
 const texto=(v,n)=>String(v??'').slice(0,n);
 // Transferência entre contas próprias, aplicação/resgate e pagamento de fatura não são gasto nem receita.
-export const interno=t=>/^(03|04)/.test(String(t.categoryId||''))||String(t.categoryId||'')==='05100000'
-  ||/same person transfer|credit card payment|^investments/i.test(String(t.category||''));
+// Rendimentos, juros e dividendos de investimentos são receita e continuam nos totais.
+export const interno=t=>!/proceeds|dividend/i.test(String(t.category||''))&&(/^(03|04)/.test(String(t.categoryId||''))||String(t.categoryId||'')==='05100000'
+  ||/same person transfer|credit card payment|^investments/i.test(String(t.category||'')));
 
 function lancamento(t,conta){
   const data=dataLocal(t.date),valor=centavos(t.amountInAccountCurrency??t.amount);
