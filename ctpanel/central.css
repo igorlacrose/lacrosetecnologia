@@ -56,9 +56,16 @@ th{font-size:13px;color:var(--muted)}
 tr.tot td{font-weight:800;color:var(--strong)}
 #tip{position:fixed;pointer-events:none;background:#051521;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px;opacity:0;z-index:9;white-space:pre}
 .note{color:var(--muted);font-size:13px}
+#menu{display:none}
 @media(max-width:860px){
- .shell{display:block}aside{min-height:0;padding:12px}
- nav{display:flex;gap:4px;overflow-x:auto}nav h2{display:none}nav button{width:auto}
+ .shell{display:block}aside{min-height:0;padding:10px 14px;position:sticky;top:0;z-index:8;max-height:100vh;overflow-y:auto}
+ .brand{padding:0;font-size:16px}.brand small{display:none}.brand svg{width:30px;height:30px}
+ #menu{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:14px;font-weight:700;color:#fff;background:#ffffff12;border:1px solid #ffffff2b;border-radius:11px;padding:8px 12px}
+ #menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+ aside .find,aside nav,aside .sai{display:none}
+ aside.aberto .find{display:block;margin:12px 0 8px}aside.aberto nav{display:grid;grid-template-columns:1fr 1fr;gap:4px}aside.aberto .sai{display:block;margin-top:10px}
+ nav h2{display:none}nav button{padding:11px 12px}
+ header h1{font-size:21px}header .tools{width:100%;flex-wrap:nowrap}header .seg{flex:1;min-width:0}header .seg button{flex:1;padding:6px 4px;white-space:nowrap}
  main{padding:14px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.k b{font-size:21px}.kpis .k:last-child:nth-child(odd){grid-column:1/-1}.two{grid-template-columns:minmax(0,1fr)}
 }
 @media print{aside,.tools,.entrada{display:none}.shell{display:block}body{background:#fff}}
@@ -116,7 +123,7 @@ legend{font-size:13px;color:var(--muted);padding:0 6px}
 .aviso{background:var(--sel);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:14px}
 code.senha{font-size:17px;letter-spacing:1px;user-select:all}
 @media(max-width:600px){.f2,.prod{grid-template-columns:1fr}}
-@media(max-width:860px){header{position:static;margin:-14px -14px 14px;padding:14px}}
+@media(max-width:860px){header{position:static;margin:-14px -14px 12px;padding:12px 14px 4px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 [hidden]{display:none!important}
 .btn.ico{display:grid;place-items:center;width:42px;height:38px;padding:0}
