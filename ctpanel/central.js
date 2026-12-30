@@ -228,13 +228,17 @@ function grafico(){
   if(!temHistorico())return h('div',{class:'card'},h('h3',{},'Receita × despesas · 12 meses'),h('p',{class:'note'},'Histórico ainda não disponível. Aparece depois que a leitura do FluX for atualizada no servidor.'));
   const gastos=despesas();
   const d=C.meses(hoje(),12).map(m=>({m,r:C.receitaDoMes(dados.flux,m).bruto,d:(gastos||[]).filter(x=>x.data.startsWith(m)).reduce((a,x)=>a+Number(x.valor),0)}));
+  return barras('Receita × despesas · 12 meses',['Receita','Despesas lançadas'],d,gastos?'Despesas':null,'Empresa: recebimentos do FluX e despesas lançadas no Financeiro.');
+}
+// Barras de entrada e saída por mês; serve ao resultado da empresa e ao dinheiro nos bancos.
+function barras(titulo,[nomeR,nomeD],d,temDespesa,nota){
   const max=Math.max(10,...d.map(x=>Math.max(x.r,x.d))),passo=Math.pow(10,Math.floor(Math.log10(max))),topo=Math.ceil(max/passo*2)/2*passo;
   const x0=54,y0=218,alt=200,cw=(720-x0-6)/12,bw=Math.min(18,cw/2-5);
-  const svg=s('svg',{class:'chart',viewBox:'0 0 720 244',role:'img','aria-label':'Receita e despesas por mês',style:'min-width:520px'});
+  const svg=s('svg',{class:'chart',viewBox:'0 0 720 244',role:'img','aria-label':nomeR+' e '+nomeD.toLowerCase()+' por mês',style:'min-width:520px'});
   for(let i=0;i<=4;i++){const y=y0-alt*i/4;svg.append(s('line',{class:'grid-l',x1:x0,x2:720,y1:y,y2:y}),s('text',{x:x0-8,y:y+4,'text-anchor':'end'},oculto?'••':(topo*i/4).toLocaleString('pt-BR',{maximumFractionDigits:0})))}
   d.forEach((x,k)=>{
     const c=x0+cw*k+cw/2,rotulo=NOMES_MES[Number(x.m.slice(5))-1];
-    const tip=rotulo+' '+x.m.slice(0,4)+'\nReceita '+brl(x.r)+'\nDespesas '+(gastos?brl(x.d):'sem dados');
+    const tip=rotulo+' '+x.m.slice(0,4)+'\n'+nomeR+' '+brl(x.r)+'\n'+(temDespesa===null?nomeD+' sem dados':temDespesa+' '+brl(x.d));
     for(const [px,v,cor] of [[c-bw-1,x.r,'rec'],[c+1,x.d,'des']]){
       const a=v/topo*alt,r=Math.min(4,a);
       svg.append(s('path',{class:'bar',style:'--i:'+k,fill:'var(--'+cor+')',d:`M${px} ${y0}V${y0-a+r}q0-${r} ${r}-${r}h${bw-2*r}q${r} 0 ${r} ${r}V${y0}Z`,'data-tip':tip}));
@@ -242,7 +246,7 @@ function grafico(){
     svg.append(s('text',{x:c,y:236,'text-anchor':'middle'},rotulo));
   });
   const marca=(cor,t)=>h('span',{},h('i',{style:'background:var(--'+cor+')'}),t);
-  return h('div',{class:'card'},h('h3',{},'Receita × despesas · 12 meses'),h('div',{class:'legend'},marca('rec','Receita'),marca('des','Despesas lançadas')),h('div',{class:'scroll'},svg));
+  return h('div',{class:'card'},h('h3',{},titulo),h('div',{class:'legend'},marca('rec',nomeR),marca('des',nomeD)),h('div',{class:'scroll'},svg),h('p',{class:'note'},nota));
 }
 function cartaoSaude(t){
   const x=C.saude(dados.flux,t);
@@ -321,7 +325,8 @@ function avisoFinanceiro(){
     e==='ok'?'':e==='sem_conta'?'Nenhuma conta do app usa o e-mail deste login.':e==='falha'||!dados.flux?'Os lançamentos do seu app não puderam ser lidos agora.':'Os lançamentos do seu app aguardam a atualização do servidor.',
     dados.flux?.financeiro?.estado==='sem_dados'?'Recebimentos do Asaas não ligados: falta cadastrar a chave só de leitura no servidor.':dados.flux?.financeiro?.estado==='falha'?'Os recebimentos do Asaas não puderam ser lidos agora.':''].filter(Boolean).join(' ');
 }
-const bancos=window.LKZBancos.criar({h,brl,dataBR,cartao:(...a)=>cartao(...a),desenhar:()=>desenhar(),sb:()=>sb});
+const bancos=window.LKZBancos.criar({h,brl,dataBR,cartao:(...a)=>cartao(...a),desenhar:()=>desenhar(),sb:()=>sb,
+  meses:()=>C.meses(hoje(),12),barras:(...a)=>barras(...a)});
 const financeiro=window.LKZFinanceiro.criar({h,brl,dataBR,hoje,selo,cartao:(...a)=>cartao(...a),abrirDlg:(...a)=>abrirDlg(...a),fechar:()=>fechar(),desenhar:()=>desenhar(),
   sb:()=>sb,lista:()=>lancamentos(),aviso:()=>avisoFinanceiro(),guardado:()=>dados.flux?.meus?.estado==='ok'?dados.flux.meus.guardado:null,consultando:()=>dados.consultando,recarregar:()=>carregar(),ocultar:()=>oculto,bancos:m=>bancos.tela(m)});
 const atalho=(destino,titulo,texto)=>h('button',{class:'op',type:'button',onclick:()=>ir(destino)},h('strong',{},titulo),h('small',{},texto));
