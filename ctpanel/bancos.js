@@ -7,9 +7,22 @@ const MOTIVOS={sem_configuracao:'Falta cadastrar as chaves da Pluggy no servidor
 const somaDe=l=>l.reduce((a,x)=>a+(x.centavos||0),0);
 // Um valor que o banco não informou torna o total desconhecido, nunca zero.
 const completo=(l,campo)=>l.some(x=>x[campo]===null||x[campo]===undefined)?null:l.reduce((a,x)=>a+x[campo],0);
+// O banco nem sempre classifica o pagamento de fatura, e ele entrava como gasto além das compras.
+// Reconhece o par: saída de uma conta e crédito de pagamento, de mesmo valor, num cartão, com até 3 dias.
+function pagamentosDeFatura(l){
+  const creditos=l.filter(x=>x.cartao&&x.tipo==='entrada'&&/pag|pgto|payment/i.test(x.descricao+' '+x.categoria));
+  const pares=new Set(),dia=x=>Date.parse(x.data+'T00:00:00Z')/864e5;
+  for(const saida of l.filter(x=>!x.cartao&&x.tipo==='saida').sort((a,b)=>a.data.localeCompare(b.data))){
+    const par=creditos.filter(c=>!pares.has(c.id)&&c.centavos===saida.centavos&&Math.abs(dia(c)-dia(saida))<=3)
+      .sort((a,b)=>Math.abs(dia(a)-dia(saida))-Math.abs(dia(b)-dia(saida)))[0];
+    if(par){pares.add(par.id);pares.add(saida.id)}
+  }
+  return pares;
+}
 // Aceita um mês (AAAA-MM) ou uma lista de meses do período escolhido.
 function totais(dados,mes){
-  const meses=[].concat(mes),doMes=dados.lancamentos.filter(x=>meses.includes(x.data.slice(0,7))),validos=doMes.filter(x=>!x.interno);
+  const meses=[].concat(mes),pagos=pagamentosDeFatura(dados.lancamentos);
+  const doMes=dados.lancamentos.filter(x=>meses.includes(x.data.slice(0,7))).map(x=>pagos.has(x.id)?{...x,interno:true}:x),validos=doMes.filter(x=>!x.interno);
   const contas=dados.contas.filter(c=>c.tipo==='conta'),cartoes=dados.contas.filter(c=>c.tipo==='cartao');
   return{doMes,saldo:completo(contas,'saldo'),usado:completo(cartoes,'saldo'),livre:completo(cartoes,'disponivel'),
     entrou:somaDe(validos.filter(x=>x.tipo==='entrada'&&!x.cartao)),

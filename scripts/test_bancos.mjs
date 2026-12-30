@@ -62,3 +62,20 @@ test('bancos: datas e movimentos internos',()=>{
 test('bancos: tela sem HTML por texto nem armazenamento no navegador',()=>{
   assert.doesNotMatch(readFileSync('ctpanel/bancos.js','utf8'),/innerHTML|insertAdjacentHTML|eval\(|localStorage|sessionStorage|PLUGGY|pluggy\.ai/);
 });
+test('bancos: pagamento de fatura não conta de novo como gasto',()=>{
+  const ctx={window:{}};vm.createContext(ctx);vm.runInContext(readFileSync('ctpanel/bancos.js','utf8'),ctx);
+  const l=(id,cartao,tipo,data,centavos,descricao='x',categoria='Services',interno=false)=>({id,cartao,tipo,data,centavos,descricao,categoria,interno});
+  const dados={contas:[],lancamentos:[
+    l('compra',true,'saida','2026-12-02',5000),
+    l('paga',false,'saida','2026-12-31',5000,'PAGAMENTO PIX'),           // fatura paga pela conta
+    l('credito',true,'entrada','2027-01-02',5000,'Pagamento Fatura','Transfers'), // cai no mês seguinte
+    l('mercado',false,'saida','2026-12-10',700,'PAGAMENTO PIX'),         // sem par: continua gasto
+    l('compra2',false,'saida','2026-12-12',900),
+    l('estorno',true,'entrada','2026-12-12',900,'Estorno de compra','Shopping'), // estorno não é pagamento
+    l('outra',false,'saida','2026-12-20',5000,'PAGAMENTO PIX'),          // um crédito só quita uma saída
+  ]};
+  const t=ctx.window.LKZBancos.totais(dados,'2026-12');
+  assert.equal(t.saiu,5000+700+900+5000-900);
+  assert.equal(t.doMes.find(x=>x.id==='paga').interno,true);
+  assert.equal(ctx.window.LKZBancos.totais(dados,['2026-12','2027-01']).saiu,10700);
+});
