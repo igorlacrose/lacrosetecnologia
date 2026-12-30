@@ -69,9 +69,12 @@ function alertas(conexoes,agora){
     c.consentimento_ate&&dias(c.consentimento_ate)<30?c.banco+': a autorização vence em '+Math.max(0,Math.floor(dias(c.consentimento_ate)))+' dias. Renove no Pluggy Passport.':null,
   ]).filter(Boolean);
 }
+// As marcas valem para o extrato inteiro: calcula uma vez por leitura, não a cada mês do gráfico.
+const marcas=new WeakMap();
+const foraDe=l=>marcas.get(l)||marcas.set(l,foraDosTotais(l)).get(l);
 // Aceita um mês (AAAA-MM) ou uma lista de meses do período escolhido.
 function totais(dados,mes){
-  const meses=[].concat(mes),fora=foraDosTotais(dados.lancamentos);
+  const meses=[].concat(mes),fora=foraDe(dados.lancamentos);
   const doMes=dados.lancamentos.filter(x=>meses.includes(x.data.slice(0,7))).map(x=>fora.has(x.id)?{...x,interno:true}:x),validos=doMes.filter(x=>!x.interno);
   const contas=dados.contas.filter(c=>c.tipo==='conta'),cartoes=dados.contas.filter(c=>c.tipo==='cartao');
   return{doMes,saldo:completo(contas,'saldo'),usado:completo(cartoes,'saldo'),livre:completo(cartoes,'disponivel'),
