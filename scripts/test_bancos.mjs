@@ -111,3 +111,8 @@ test('bancos: avisa dado velho e autorização perto de vencer',()=>{
     {banco:'C',atualizado_em:'2026-12-30T01:00:00Z',consentimento_ate:'2027-12-01T00:00:00Z'}],agora);
   assert.equal(a.length,2);assert.match(a[0],/A: sem atualização há 10 dias/);assert.match(a[1],/B: a autorização vence em 10 dias/);
 });
+test('bancos: o par de fatura mais próximo vence, mesmo havendo saída anterior de mesmo valor',()=>{
+  const t=carregar().totais({contas:[],lancamentos:[mov('compra','Caixa',false,'saida',50,'PIX ENVIADO','2026-12-30'),
+    mov('paga','Caixa',false,'saida',50,'PAGAMENTO DE BOLETO','2027-01-01'),mov('cred','Caixa',true,'entrada',50,'PGTO.BOLETO REGISTRADO','2027-01-01')]},['2026-12','2027-01']);
+  assert.equal(t.saiu,50);assert.equal(t.doMes.find(x=>x.id==='paga').interno,true);assert.equal(t.doMes.find(x=>x.id==='compra').interno,false);
+});

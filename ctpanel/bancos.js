@@ -43,9 +43,15 @@ function foraDosTotais(l){
   // Fatura paga sem a palavra "fatura" (boleto ou Pix): casa com o crédito no cartão, até 3 dias.
   // As que dizem "fatura" escolhem primeiro, para outra saída de mesmo valor não tomar o lugar delas.
   const creditos=ordem.filter(x=>x.cartao&&x.tipo==='entrada'&&PAGOU_FATURA.test(x.descricao)),quitados=new Set();
-  for(const s of saidas.filter(x=>!x.interno).sort((a,b)=>SAIDA_FATURA.test(b.descricao)-SAIDA_FATURA.test(a.descricao))){
-    const c=par(creditos,s,3,quitados);
-    if(c){quitados.add(c.id);fora.add(s.id)}
+  // Entre várias candidatas vence o par mais próximo no tempo, depois o do mesmo banco.
+  const pares=[];
+  for(const s of saidas.filter(x=>!x.interno))for(const c of creditos){
+    const distancia=Math.abs(dia(c)-dia(s));
+    if(c.centavos===s.centavos&&distancia<=3)pares.push({s,c,ordem:[SAIDA_FATURA.test(s.descricao)?0:1,distancia,s.banco===c.banco?0:1]});
+  }
+  const pagas=new Set();
+  for(const {s,c} of pares.sort((a,b)=>a.ordem[0]-b.ordem[0]||a.ordem[1]-b.ordem[1]||a.ordem[2]-b.ordem[2])){
+    if(!pagas.has(s.id)&&!quitados.has(c.id)){pagas.add(s.id);quitados.add(c.id);fora.add(s.id)}
   }
   // Dinheiro devolvido ou compra estornada na própria conta: as duas pontas se anulam.
   const anuladas=new Set();
