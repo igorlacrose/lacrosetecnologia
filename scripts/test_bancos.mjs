@@ -62,3 +62,57 @@ test('bancos: datas e movimentos internos',()=>{
 test('bancos: tela sem HTML por texto nem armazenamento no navegador',()=>{
   assert.doesNotMatch(readFileSync('ctpanel/bancos.js','utf8'),/innerHTML|insertAdjacentHTML|eval\(|localStorage|sessionStorage|PLUGGY|pluggy\.ai/);
 });
+test('bancos: pagamento de fatura não conta de novo como gasto',()=>{
+  const ctx={window:{}};vm.createContext(ctx);vm.runInContext(readFileSync('ctpanel/bancos.js','utf8'),ctx);
+  const l=(id,cartao,tipo,data,centavos,descricao='x',categoria='Services',interno=false)=>({id,cartao,tipo,data,centavos,descricao,categoria,interno,banco:'Neon',conta:cartao?'k':'c'});
+  const dados={contas:[],lancamentos:[
+    l('compra',true,'saida','2026-12-02',5000),
+    l('paga',false,'saida','2026-12-31',5000,'PAGAMENTO PIX'),           // fatura paga pela conta
+    l('credito',true,'entrada','2027-01-02',5000,'Pagamento Fatura','Transfers'), // cai no mês seguinte
+    l('mercado',false,'saida','2026-12-10',700,'PAGAMENTO PIX'),         // sem par: continua gasto
+    l('compra2',false,'saida','2026-12-12',900),
+    l('estorno',true,'entrada','2026-12-12',900,'Estorno de compra','Shopping'), // estorno não é pagamento
+    l('outra',false,'saida','2026-12-20',5000,'PAGAMENTO PIX'),          // um crédito só quita uma saída
+  ]};
+  const t=ctx.window.LKZBancos.totais(dados,'2026-12');
+  assert.equal(t.saiu,5000+700+900+5000-900);
+  assert.equal(t.doMes.find(x=>x.id==='paga').interno,true);
+  assert.equal(ctx.window.LKZBancos.totais(dados,['2026-12','2027-01']).saiu,10700);
+});
+
+const carregar=()=>{const ctx={window:{}};vm.createContext(ctx);vm.runInContext(readFileSync('ctpanel/bancos.js','utf8'),ctx);return ctx.window.LKZBancos};
+const mov=(id,banco,cartao,tipo,centavos,descricao,data='2026-12-10')=>({id,banco,cartao,conta:banco+cartao,tipo,data,centavos,descricao,categoria:'Services',interno:false});
+const somar=lancamentos=>{const t=carregar().totais({contas:[],lancamentos},'2026-12');return[t.entrou,t.saiu]};
+test('bancos: Pix e boleto no crédito contam uma vez, no cartão',()=>{
+  assert.deepEqual(somar([mov('1','Neon',false,'entrada',1000,'Crédito para Pix via cartão de crédito'),
+    mov('2','Neon',false,'saida',1000,'Pix crédito LOJA'),mov('3','Neon',true,'saida',1080,'NEONPAG*Pix LOJA 1/1'),
+    mov('4','Neon',false,'entrada',500,'CONSORCIO - Boleto no Crédito'),mov('5','Neon',false,'saida',500,'CONSORCIO - Boleto no Crédito'),
+    mov('6','Nubank',false,'entrada',200,'Valor adicionado na conta por cartão de crédito'),mov('7','Nubank',false,'saida',200,'Transferência enviada pelo Pix|LOJA'),
+    mov('8','Nubank',true,'saida',210,'Pagamento de pix')]),[0,1080+210]);
+  // Sem o cartão conectado, o débito na conta continua valendo como gasto.
+  assert.deepEqual(somar([mov('2','Neon',false,'saida',1000,'Pix crédito LOJA')]),[0,1000]);
+});
+test('bancos: fatura, saldo anterior, devolução e empréstimo',()=>{
+  assert.deepEqual(somar([mov('1','Neon',true,'saida',900,'MERCADO'),
+    mov('2','Neon',true,'entrada',800,'Pagamento Fatura'),                 // pago por fora: não abate o gasto
+    mov('3','Caixa',true,'saida',400,'TOTAL DA FATURA ANTERIOR'),
+    mov('4','Neon',false,'saida',700,'Pagamento Fatura'),                  // parcial, sem par
+    mov('5','Caixa',false,'entrada',300,'PIX RECEBIDO'),mov('6','Caixa',false,'saida',300,'DEVOLUCAO PIX ENVIADO'),
+    mov('7','Neon',false,'entrada',5000,'Empréstimo recebido'),
+    mov('8','Caixa',false,'saida',60,'DEVOLUCAO PIX ENVIADO')]),[0,960]);  // devolução sem entrada continua saída
+  // Só a saída chamada "fatura" consome o crédito; a outra de mesmo valor continua gasto.
+  assert.deepEqual(somar([mov('1','Neon',true,'entrada',800,'Pagamento Fatura'),
+    mov('2','Caixa',false,'saida',800,'PIX ENVIADO','2026-12-09'),mov('3','Neon',false,'saida',800,'Pagamento Fatura')]),[0,800]);
+});
+test('bancos: avisa dado velho e autorização perto de vencer',()=>{
+  const agora=Date.parse('2026-12-30T12:00:00Z'),a=carregar().alertas([
+    {banco:'A',atualizado_em:'2026-12-20T12:00:00Z',consentimento_ate:null},
+    {banco:'B',atualizado_em:'2026-12-30T01:00:00Z',consentimento_ate:'2027-01-09T12:00:00Z'},
+    {banco:'C',atualizado_em:'2026-12-30T01:00:00Z',consentimento_ate:'2027-12-01T00:00:00Z'}],agora);
+  assert.equal(a.length,2);assert.match(a[0],/A: sem atualização há 10 dias/);assert.match(a[1],/B: a autorização vence em 10 dias/);
+});
+test('bancos: o par de fatura mais próximo vence, mesmo havendo saída anterior de mesmo valor',()=>{
+  const t=carregar().totais({contas:[],lancamentos:[mov('compra','Caixa',false,'saida',50,'PIX ENVIADO','2026-12-30'),
+    mov('paga','Caixa',false,'saida',50,'PAGAMENTO DE BOLETO','2027-01-01'),mov('cred','Caixa',true,'entrada',50,'PGTO.BOLETO REGISTRADO','2027-01-01')]},['2026-12','2027-01']);
+  assert.equal(t.saiu,50);assert.equal(t.doMes.find(x=>x.id==='paga').interno,true);assert.equal(t.doMes.find(x=>x.id==='compra').interno,false);
+});
