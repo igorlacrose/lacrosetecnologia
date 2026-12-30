@@ -54,3 +54,13 @@ test('cálculos: dado que não existe fica vazio, nunca zero inventado',()=>{
   const C=ctx.window.LKZCalculos;
   assert.equal(C.receitaDoMes(null,'2026-12'),null);
 });
+test('sem internet: a tela só grava, a fila é cifrada e o cache não guarda o painel',()=>{
+  const sw=ler('ctpanel/sw.js'),fila=ler('ctpanel/fila.js'),off=ler('ctpanel/offline.js'),pagina=ler('ctpanel/offline.html');
+  assert.doesNotMatch(off+pagina,/supabase|\.rpc\(|innerHTML|\.listar\(/);
+  assert.doesNotMatch(fila+off+sw,/localStorage|innerHTML|eval\(/);
+  assert.match(fila,/generateKey\(\{name:'AES-GCM',length:256\},false/);
+  assert.match(pagina,/noindex,nofollow/);
+  const lista=sw.match(/const ARQUIVOS=\[([^\]]*)\]/)[1];
+  assert.doesNotMatch(lista,/index\.html|central\.js|financeiro|bancos/);
+  assert.match(js,/rpc\('lkz_adm_create_client',\{p_id:item\.id/);
+});

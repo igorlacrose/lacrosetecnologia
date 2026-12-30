@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#081D2E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>LKZ ADM · Novo cliente sem internet</title>
+<link rel="stylesheet" href="central.css?v=3">
+</head>
+<body>
+<section class="entrada">
+  <form id="novo" autocomplete="off">
+    <h1>Novo cliente</h1>
+    <p id="rede" class="note" role="status"></p>
+    <label>Nome<input class="campo" name="nome" maxlength="120"></label>
+    <label>Empresa<input class="campo" name="empresa" maxlength="120"></label>
+    <label>E-mail<input class="campo" name="email" type="email" maxlength="200"></label>
+    <label>Telefone (com DDD)<input class="campo" name="telefone" type="tel" maxlength="32"></label>
+    <label>Segmento<input class="campo" name="segmento" maxlength="100"></label>
+    <label>Cidade<input class="campo" name="cidade" maxlength="100"></label>
+    <label>UF<input class="campo" name="uf" maxlength="2"></label>
+    <p class="note">Sistemas, valores e acesso são definidos depois, na ficha, com internet.</p>
+    <button class="prim" id="salvar" type="submit">Guardar cadastro</button>
+    <p id="aviso" role="alert"></p>
+    <p id="pendentes" class="note" role="status"></p>
+    <a class="btn" href="./">Abrir o painel</a>
+  </form>
+</section>
+<script src="fila.js?v=1"></script>
+<script src="offline.js?v=1"></script>
+</body>
+</html>

@@ -65,7 +65,7 @@ const temHistorico=()=>Array.isArray(dados.flux?.financeiro?.historico);
 /* ---------- login, MFA e inatividade ---------- */
 function mostrarLogin(texto){
   user=null;carga++;clearTimeout(relogio);
-  dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';financeiro.limpar();bancos.limpar();
+  dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]};filtro='';chip='todos';financeiro.limpar();bancos.limpar();pendentes=[];
   if($('dlg').open)$('dlg').close();
   $('dlg').replaceChildren();$('view').replaceChildren();
   $('app').hidden=true;$('mfaScreen').hidden=true;$('auth').hidden=false;
@@ -160,8 +160,50 @@ async function carregar(){
   dados.minutas=m.status==='fulfilled'&&Array.isArray(m.value)?m.value:null; // falha não vira lista vazia
   dados.catalogo=cat.status==='fulfilled'&&Array.isArray(cat.value?.catalog)?cat.value.catalog:[];
   desenhar();
+  void enviarFila();
+}
+/* ---------- cadastros feitos sem internet ---------- */
+let pendentes=[],enviando=false;
+const soNumeros=t=>String(t||'').replace(/\D/g,'');
+const parecido=d=>dados.cadastro.find(o=>(d.p_email&&o.email?.toLowerCase()===d.p_email)||(soNumeros(d.p_phone)&&soNumeros(o.phone)===soNumeros(d.p_phone)));
+// O id da fila é o id do cliente: repetir o envio não duplica o cadastro.
+async function enviarUm(item){
+  await rpc('lkz_adm_create_client',{p_id:item.id,...item.dados});
+  await window.LKZFila.remover(item.id);
+}
+async function enviarFila(){
+  // Sem a lista de clientes não há como conferir repetidos; fica para a próxima.
+  if(enviando||!user||!dados.cadastro||!window.LKZFila)return;
+  enviando=true;
+  try{
+    const sobra=[];let enviados=0;
+    for(const item of await window.LKZFila.listar()){
+      if(!item.dados){sobra.push({...item,motivo:'Não foi possível abrir este cadastro neste aparelho.'});continue}
+      const igual=parecido(item.dados);
+      if(igual&&igual.id!==item.id){sobra.push({...item,motivo:'Já existe cliente com o mesmo e-mail ou telefone: '+(igual.person_name||igual.company_name)+'.',repetido:true});continue}
+      if(!user)return;
+      try{await enviarUm(item);enviados++;dados.cadastro.push({id:item.id,person_name:item.dados.p_name,company_name:item.dados.p_company,email:item.dados.p_email,phone:item.dados.p_phone})}
+      catch(err){sobra.push({...item,motivo:err.code?'O servidor recusou (código '+err.code+').':'Sem resposta do servidor. Tente de novo.'})}
+    }
+    pendentes=sobra;
+    if(enviados&&user){dados.cadastro=await lerCadastro()}
+    if(user){desenhar();if(enviados)$('sub').textContent=enviados+' cadastro(s) feito(s) sem internet foram enviados.'}
+  }catch{/* aparelho sem armazenamento local: o painel segue normal */}
+  finally{enviando=false}
+}
+function quadroFila(){
+  if(!pendentes.length)return null;
+  const tirar=item=>{pendentes=pendentes.filter(x=>x!==item);desenhar()};
+  return h('div',{class:'card',style:'margin-bottom:14px'},h('h3',{},'Cadastros sem internet aguardando você'),pendentes.map(item=>{
+    const d=item.dados,nome=d?d.p_name||d.p_company:'Cadastro ilegível';
+    return h('div',{class:'bar-cli'},h('span',{},h('b',{},nome),h('br'),h('span',{class:'note'},[d?.p_phone,d?.p_email,item.motivo].filter(Boolean).join(' · '))),
+      d?h('button',{class:'btn',type:'button',onclick:async e=>{e.target.disabled=true;try{await enviarUm(item);tirar(item);await carregar()}catch{e.target.disabled=false;$('sub').textContent='O envio falhou. Tente de novo.'}}},item.repetido?'Enviar mesmo assim':'Tentar de novo'):null,
+      h('button',{class:'btn',type:'button',onclick:async()=>{if(window.confirm('Descartar o cadastro de '+nome+'? Ele ainda não foi enviado.')){await window.LKZFila.remover(item.id);tirar(item)}}},'Descartar'));
+  }));
 }
 $('atualizar').onclick=()=>void carregar();
+addEventListener('online',()=>{if(user&&!$('app').hidden)void carregar()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- peças ---------- */
 const cartao=(rotulo,valor,nota)=>h('div',{class:'card k'},h('span',{},rotulo),h('b',{},valor),h('i',{class:'note'},nota));
@@ -237,7 +279,7 @@ function quadroClientes(){
   const chips=h('div',{class:'seg chips',role:'group','aria-label':'Filtro rápido'},Object.entries(FILTROS).map(([k,[r]])=>h('button',{type:'button','aria-pressed':String(chip===k),onclick:()=>{chip=k;desenhar()}},r)));
   const busca=h('input',{class:'campo',type:'search',placeholder:'Nome, e-mail, telefone ou sistema',value:filtro,autocomplete:'off','aria-label':'Filtrar clientes',
     oninput:e=>{filtro=e.target.value;$('tb').replaceWith(tabelaClientes())}});
-  return h('div',{class:'card'},h('div',{class:'bar-cli'},busca,h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV'),h('button',{class:'prim',type:'button',disabled:!dados.cadastro,onclick:()=>editor()},'+ Cadastrar cliente')),chips,
+  return h('div',{class:'card'},h('div',{class:'bar-cli'},busca,h('button',{class:'btn',type:'button',onclick:exportar},'Exportar CSV'),h('button',{class:'prim',type:'button',disabled:!dados.cadastro,onclick:()=>{if(navigator.onLine===false)location.assign('offline.html');else void editor()}},'+ Cadastrar cliente')),chips,
     dados.cadastro?null:h('p',{class:'aviso'},'O cadastro não pôde ser lido agora. Atualize antes de cadastrar.'),
     h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:640px'},
       h('thead',{},h('tr',{},h('th',{},'Cliente'),h('th',{},'Sistemas'),h('th',{class:'n'},'Valor mensal'),h('th',{},'Acesso FluX'))),tabelaClientes())));
@@ -459,6 +501,7 @@ function desenhar(){
   else if(rota==='fontes')v=[telaFontes()];
   else v=[cartaoSaude(t),indicadores(t),h('div',{class:'grid two'},grafico(),tabelaDre()),quadroClientes()];
   if(['geral','clientes','dre','financeiro','flux'].includes(rota))v.push(h('button',{class:'btn nao-imprime',type:'button',onclick:()=>window.print()},'Imprimir ou salvar PDF'));
+  const fila=quadroFila();if(fila)v=[fila,...v];
   const alvo=$('view');alvo.replaceChildren(...v);
   alvo.classList.toggle('anim',rota!==anterior);
   if(rota!==anterior)alvo.querySelectorAll('.card,.op').forEach((el,i)=>{el.style.setProperty('--i',Math.min(i,12));el.classList.add('enter');el.addEventListener('animationend',()=>el.classList.remove('enter'),{once:true})});
