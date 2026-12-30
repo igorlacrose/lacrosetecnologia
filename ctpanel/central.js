@@ -475,7 +475,7 @@ function desenhar(){
   $('sub').textContent=dados.erro||(dados.flux?'Atualizado em '+new Date(dados.flux.atualizado_em).toLocaleString('pt-BR'):'Consultando…');
   const t=C.dre(dados.flux,despesas(),lista());
   let v;
-  if(rota==='geral')v=[indicadores(t),bancos.geral(hoje().slice(0,7)),cartaoSaude(t),h('div',{class:'grid two'},grafico(),alertas())];
+  if(rota==='geral')v=[indicadores(t),bancos.geral(lista()),cartaoSaude(t),h('div',{class:'grid two'},grafico(),alertas())];
   else if(rota==='clientes')v=telaClientes();
   else if(rota==='dre')v=[tabelaDre()];
   else if(rota==='financeiro')v=financeiro.tela();

@@ -3,7 +3,7 @@
 const API='https://api.pluggy.ai';
 const ORIGENS=['https://lacrosetecnologia.com.br','https://www.lacrosetecnologia.com.br'];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_PAGINAS=6,MAX_CONEXOES=5;
+const MAX_PAGINAS=30,MAX_CONEXOES=5;
 
 const diaBahia=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia'}).format(d);
 const BANCOS=[[/nu ?pagamentos|nubank/i,'Nubank'],[/mercado ?pago/i,'Mercado Pago'],[/caixa/i,'Caixa'],[/neon/i,'Neon']];
@@ -60,7 +60,7 @@ export function criarHandler({env,fetch,autenticar,agora=()=>new Date()}){
       return r.json();
     };
     const hoje=diaBahia(agora()),[a,m]=hoje.split('-').map(Number);
-    const desde=new Date(Date.UTC(a,m-2,1)).toISOString().slice(0,10); // mês atual e anterior
+    const desde=new Date(Date.UTC(a,m-12,1)).toISOString().slice(0,10); // mês atual e os 11 anteriores
 
     let truncado=false;
     const partes=await Promise.all(itens.map(async(id,i)=>{
