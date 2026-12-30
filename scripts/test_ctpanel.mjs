@@ -9,7 +9,10 @@ const sql=ler('supabase/migrations/20261229230000_lkz_adm_central_comando.sql');
 test('central: sem HTML por texto, sem segredo e só preferências no navegador',()=>{
   assert.doesNotMatch(js+calc,/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
   assert.doesNotMatch(js+calc+html,/sb_secret_|service_role|\$aact_/);
-  assert.match(js,/persistSession:false/);
+  // A sessão só vai para o navegador quando o dono marca "Manter conectado", e vence em 5 dias.
+  assert.match(js,/storage:armazem,storageKey:CHAVE_SESSAO/);
+  assert.match(js,/setItem:\(k,v\)=>\{if\(lembrar\)/);
+  assert.match(js,/LIMITE_SESSAO=5\*24\*60\*60\*1000/);
   assert.deepEqual([...new Set(js.match(/localStorage\.setItem\('[^']+'/g))].filter(x=>!/lkz-adm-(tema|ocultar-valores)/.test(x)),[]);
 });
 test('central: CSP sem script inline e página fora dos buscadores',()=>{

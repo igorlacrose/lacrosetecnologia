@@ -1,8 +1,19 @@
-/* LKZ ADM · Central de comando (LKZ FluX). Login + MFA no servidor; sessão só em memória.
+/* LKZ ADM · Central de comando (LKZ FluX). Login + MFA no servidor.
+ * Sessão só em memória; fica no aparelho por até 5 dias apenas se o dono marcar "Manter conectado".
  * Telas montadas sem HTML por texto. Nada aqui movimenta dinheiro. */
 (function(){
 'use strict';
-const sb=window.supabase.createClient('https://icrtewhazpfauuroswri.supabase.co','sb_publishable_6PdAW2f-dpXhsaZXI0lyBg_PcGtuWgs',{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
+const LIMITE_SESSAO=5*24*60*60*1000; // contado do código MFA; o servidor também encerra (cron no banco)
+const LEMBRAR='lkz-adm-lembrar',CHAVE_SESSAO='lkz-adm-sessao';
+let lembrar=false;
+try{lembrar=localStorage.getItem(LEMBRAR)==='1'}catch{/* sem armazenamento: só memória */}
+const memoria=new Map();
+const armazem={
+  getItem:k=>{if(lembrar){try{return localStorage.getItem(k)}catch{/* cai na memória */}}return memoria.get(k)??null},
+  setItem:(k,v)=>{if(lembrar){try{localStorage.setItem(k,v);return}catch{/* cai na memória */}}memoria.set(k,v)},
+  removeItem:k=>{memoria.delete(k);try{localStorage.removeItem(k)}catch{/* nada guardado */}}
+};
+const sb=window.supabase.createClient('https://icrtewhazpfauuroswri.supabase.co','sb_publishable_6PdAW2f-dpXhsaZXI0lyBg_PcGtuWgs',{auth:{persistSession:true,storage:armazem,storageKey:CHAVE_SESSAO,autoRefreshToken:true,detectSessionInUrl:false}});
 const ADMIN_IDLE_MS=30*60*1000;
 const URL_ASSINAR='https://flux.lacrosetecnologia.com.br/assinar.html';
 const C=window.LKZCalculos;
@@ -15,7 +26,7 @@ const CHAVES={geral:'receita faturamento grafico saude atencao atraso indicadore
   dre:'resultado lucro prejuizo margem impostos custos demonstrativo',financeiro:'contas a pagar receber boleto despesas gasto dinheiro saldo extrato pessoal empresa imposto marketing',rel:'exportar pdf imprimir resumo',
   fontes:'integracoes asaas banco configuracao',flux:'financas assinatura pix produto'};
 
-let user=null,factorId=null,challengeId=null,ultimaAcao=0,relogio=null;
+let user=null,factorId=null,challengeId=null,ultimaAcao=0,relogio=null,expira=0;
 let dados={flux:null,erro:'',lanc:null,consultando:true,cadastro:null,minutas:null,catalogo:[]},rota='geral',periodo=1,filtro='',chip='todos',carga=0;
 let oculto=false;
 try{oculto=localStorage.getItem('lkz-adm-ocultar-valores')==='1'}catch{/* preferência opcional */}
@@ -92,10 +103,12 @@ async function exigirMfa(u){
 }
 $('loginForm').onsubmit=async e=>{
   e.preventDefault();$('loginBtn').disabled=true;$('authMsg').textContent='';
+  lembrar=$('lembrar').checked; // vale antes do login: define onde a sessão será guardada
+  try{if(lembrar)localStorage.setItem(LEMBRAR,'1');else{localStorage.removeItem(LEMBRAR);localStorage.removeItem(CHAVE_SESSAO)}}catch{/* preferência opcional */}
   try{
     const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
     if(error)throw error;
-    if(!await autorizado(data.user)){await sb.auth.signOut();throw new Error('Conta sem permissão administrativa.')}
+    if(!await autorizado(data.user)){await encerrar('local');throw new Error('Conta sem permissão administrativa.')}
     await exigirMfa(data.user);
   }catch(err){$('authMsg').textContent=err.message||'Falha no login.'}
   finally{$('loginBtn').disabled=false;$('password').value=''}
@@ -105,32 +118,69 @@ $('mfaForm').onsubmit=async e=>{
   try{
     const {error}=await sb.auth.mfa.verify({factorId,challengeId,code:$('code').value.trim()});
     if(error)throw error;
-    entrar(user);
+    await entrar(user);
   }catch{$('mfaMsg').textContent='Código inválido ou expirado.'}
   finally{$('mfaBtn').disabled=false}
 };
-async function sair(texto){try{await sb.auth.signOut()}catch{/* a sessão em memória é descartada mesmo assim */}mostrarLogin(texto)}
+// Saídas automáticas encerram só este aparelho; o botão "Sair" encerra todos (serve se um aparelho sumir).
+async function encerrar(escopo){
+  try{await sb.auth.signOut({scope:escopo})}catch{/* a sessão local é descartada mesmo assim */}
+  armazem.removeItem(CHAVE_SESSAO);
+}
+async function sair(texto,escopo='local'){await encerrar(escopo);mostrarLogin(texto)}
 $('cancelMfa').onclick=()=>sair();
-$('logout').onclick=()=>sair();
+$('logout').onclick=()=>sair('','global');
+// Momento do código MFA, lido do token assinado pelo servidor (não muda quando o token é renovado).
+function momentoMfa(token){
+  try{
+    const p=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    const t=p.aal==='aal2'&&(p.amr||[]).find(x=>String(x.method).includes('totp'));
+    return t&&Number.isFinite(t.timestamp)?t.timestamp*1000:null;
+  }catch{return null}
+}
+const vencida=()=>lembrar?Date.now()>=expira:Date.now()-ultimaAcao>=ADMIN_IDLE_MS;
+const motivo=()=>lembrar?'Prazo de 5 dias encerrado. Entre novamente.':'Sessão encerrada após 30 minutos sem atividade.';
 function vigiar(){
   clearTimeout(relogio);
   if(!user||$('app').hidden)return;
-  if(Date.now()-ultimaAcao>=ADMIN_IDLE_MS){void sair('Sessão encerrada após 30 minutos sem atividade.');return}
+  if(vencida()){void sair(motivo());return}
   relogio=setTimeout(vigiar,60000);
 }
 function atividade(e){
   if(!user||$('app').hidden)return;
-  if(Date.now()-ultimaAcao>=ADMIN_IDLE_MS){e.preventDefault();e.stopImmediatePropagation();vigiar();return}
+  if(vencida()){e.preventDefault();e.stopImmediatePropagation();vigiar();return}
   ultimaAcao=Date.now();
 }
 document.addEventListener('pointerdown',atividade,true);
 document.addEventListener('keydown',atividade,true);
 document.addEventListener('visibilitychange',vigiar);
-function entrar(u){
+async function entrar(u){
+  if(lembrar){
+    const {data}=await sb.auth.getSession();
+    const t=momentoMfa(data?.session?.access_token||'');
+    expira=t===null?0:t+LIMITE_SESSAO;
+    if(expira<=Date.now())return sair('Entre novamente.');
+  }
   user=u;ultimaAcao=Date.now();rota='geral';periodo=1;
   $('auth').hidden=true;$('mfaScreen').hidden=true;$('app').hidden=false;
   vigiar();desenhar();void carregar();
 }
+async function retomar(){
+  $('lembrar').checked=lembrar;
+  if(!lembrar)return;
+  try{
+    const {data}=await sb.auth.getSession(),token=data?.session?.access_token;
+    if(!token)return;
+    const t=momentoMfa(token);
+    if(t===null||Date.now()>=t+LIMITE_SESSAO)return sair(t===null?'':'Prazo de 5 dias encerrado. Entre novamente.');
+    const {data:atual,error}=await sb.auth.getUser();
+    // Falta de rede não descarta a sessão guardada.
+    if(error?.name==='AuthRetryableFetchError')throw error;
+    if(error||!atual?.user||!await autorizado(atual.user))return sair('Sessão encerrada. Entre novamente.');
+    await entrar(atual.user);
+  }catch{mostrarLogin('Sem conexão para retomar a sessão. Recarregue quando a internet voltar.')}
+}
+sb.auth.onAuthStateChange(evento=>{if(evento==='SIGNED_OUT'&&user)mostrarLogin('Sessão encerrada. Entre novamente.')});
 
 /* ---------- dados ---------- */
 // Lê o cadastro inteiro: uma lista cortada faria um cliente existente parecer novo.
@@ -534,4 +584,5 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();$('q').focus();
 });
 olho();
+void retomar();
 })();
