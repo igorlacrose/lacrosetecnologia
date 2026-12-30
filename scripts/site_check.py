@@ -124,7 +124,12 @@ def main() -> int:
         text = path.read_text(encoding="utf-8", errors="replace")
         rel = path.relative_to(ROOT)
 
+        # Biblioteca oficial servida pelo próprio site: traz "localhost" como padrão interno.
+        # Só essa exceção, só nesse arquivo; o conteúdo dele é fixado por hash em test_ctpanel.mjs.
+        lib_oficial = str(rel) == "ctpanel/vendor/supabase-2.117.3.js"
         for pattern in FORBIDDEN:
+            if lib_oficial and ("localhost" in pattern.pattern or "127" in pattern.pattern):
+                continue
             if pattern.search(text):
                 fail(f"Marcador proibido {pattern.pattern!r} em {rel}", errors)
 
