@@ -54,7 +54,7 @@ function clientes(){
     if(conta&&!sistemas.includes(FLUX))sistemas.unshift(FLUX);
     return{...(conta||{assinatura:null,valido_ate:null,situacao:'sem_flux'}),contato:k,conta:conta||null,
       nome:k?.person_name||k?.company_name||conta?.nome||'',empresa:k?.company_name||'',email:k?.email||conta?.email||'',telefone:k?.phone||'',
-      sistemas,mensal:m?m.total_monthly_cents:0,anual:m?m.total_yearly_cents:0,semMinuta:Boolean(k)&&!m&&!minutasCompletas()};
+      sistemas,inativo:Boolean(k?.inactivated_at),mensal:m?m.total_monthly_cents:0,anual:m?m.total_yearly_cents:0,semMinuta:Boolean(k)&&!m&&!minutasCompletas()};
   };
   const linhas=(dados.cadastro||[]).map(k=>{const e=(k.email||'').toLowerCase(),conta=contas.get(e);if(conta)contas.delete(e);return linha(k,conta)});
   return [...linhas,...[...contas.values()].map(c=>linha(null,c)),...(dados.flux?.clientes||[]).filter(c=>!c.email).map(c=>linha(null,c))];
@@ -137,7 +137,7 @@ function entrar(u){
 async function lerCadastro(){
   const todos=[];
   for(let de=0;;de+=500){
-    const {data,error}=await sb.from('contacts').select('id,company_name,person_name,segment,email,phone,city,state,updated_at').order('created_at',{ascending:false}).range(de,de+499);
+    const {data,error}=await sb.from('contacts').select('id,company_name,person_name,segment,email,phone,city,state,updated_at,inactivated_at').order('created_at',{ascending:false}).range(de,de+499);
     if(error)throw error;
     todos.push(...data);
     if(data.length<500)return todos;
@@ -200,19 +200,19 @@ function cartaoSaude(t){
     h('div',{class:'health','aria-hidden':'true'},h('i',{style:'flex:1;background:var(--'+x.c+')'})),h('div',{class:'hl'},h('span',{},selo(x.c,x.s),' '+x.p)));
 }
 function alertas(){
-  const l=C.atencao(clientes(),hoje()),vencidas=(dados.lanc||[]).filter(x=>!x.pago_em&&x.vencimento<hoje()).length;
+  const todos=clientes(),l=C.atencao(todos,hoje()).filter(a=>!todos[a.indice].inativo),vencidas=(dados.lanc||[]).filter(x=>!x.pago_em&&x.vencimento<hoje()).length;
   return h('div',{class:'card'},h('h3',{},'Precisa da sua atenção'),
     vencidas?h('button',{class:'alert',type:'button',onclick:()=>{financeiro.abrir('resumo');ir('financeiro')}},selo('warn','Contas'),h('span',{},h('b',{},vencidas+' conta(s) vencida(s)'),h('br'),'Ver no Financeiro.')):null,
     l.length?l.map(a=>h('button',{class:'alert',type:'button',onclick:()=>ficha(a.indice)},selo('warn',a.rotulo),
       h('span',{},h('b',{},a.c.nome||a.c.email||'Sem e-mail'),h('br'),a.dias===undefined?'Venceu em '+dataBR(a.c.valido_ate)+'.':'Vence em '+a.dias+' dia(s).')))
     :vencidas?null:h('p',{class:'note'},dados.flux?'Nada pendente.':'Sem dados.'));
 }
-const FILTROS={todos:['Todos',()=>true],pagantes:['Pagantes',c=>c.assinatura!=='cortesia'&&c.situacao==='ativo'],cortesias:['Cortesias',c=>c.assinatura==='cortesia'],
-  vencidos:['Vencidos',c=>c.situacao==='vencido'],bloqueados:['Bloqueados',c=>c.situacao==='bloqueado']};
+const FILTROS={todos:['Todos',c=>!c.inativo],pagantes:['Pagantes',c=>c.assinatura!=='cortesia'&&c.situacao==='ativo'],cortesias:['Cortesias',c=>c.assinatura==='cortesia'],
+  vencidos:['Vencidos',c=>c.situacao==='vencido'],bloqueados:['Bloqueados',c=>c.situacao==='bloqueado'],inativos:['Inativos',c=>c.inativo]};
 function visiveis(){
   const termos=semAcento(filtro).split(/\s+/).filter(Boolean);
   return clientes().map((c,i)=>[c,i]).filter(([c])=>{const alvo=semAcento([c.nome,c.empresa,c.email,c.telefone,...c.sistemas.map(nomeSistema),PLANOS[c.assinatura],SITUACOES[c.situacao]?.[1]].join(' '));
-    return FILTROS[chip][1](c)&&termos.every(t=>alvo.includes(t))});
+    return (chip==='inativos'?c.inativo:!c.inativo&&FILTROS[chip][1](c))&&termos.every(t=>alvo.includes(t))});
 }
 function exportar(){
   // Aspas em tudo e apóstrofo no início de fórmula: a planilha não executa o que veio de um cadastro.
@@ -227,7 +227,7 @@ function tabelaClientes(){
   const l=visiveis();
   return h('tbody',{id:'tb'},l.length?l.map(([c,i])=>{
     const sit=c.conta?SITUACOES[c.situacao]||['nd',c.situacao]:null;
-    return h('tr',{'data-cli':i,onclick:()=>ficha(i)},h('td',{},h('button',{class:'linkb',type:'button'},c.nome||c.email||'Sem nome'),h('br'),h('span',{class:'note'},c.email||c.telefone||'')),
+    return h('tr',{'data-cli':i,onclick:()=>ficha(i)},h('td',{},h('button',{class:'linkb',type:'button'},c.nome||c.email||'Sem nome'),h('br'),h('span',{class:'note'},c.email||c.telefone||''),c.inativo?[' ',selo('nd','Inativo')]:null),
       h('td',{},c.semMinuta?h('span',{class:'note'},'abra para ver'):c.sistemas.length?c.sistemas.map(nomeSistema).join(', '):'—'),
       h('td',{class:'n'},c.mensal?reais(c.mensal):c.anual?reais(c.anual)+'/ano':'—'),
       h('td',{},sit?[selo(sit[0],sit[1]),' ',h('span',{class:'note'},c.assinatura==='cortesia'?'cortesia':'até '+dataBR(c.valido_ate))]:'—'));
@@ -243,8 +243,8 @@ function quadroClientes(){
       h('thead',{},h('tr',{},h('th',{},'Cliente'),h('th',{},'Sistemas'),h('th',{class:'n'},'Valor mensal'),h('th',{},'Acesso FluX'))),tabelaClientes())));
 }
 function telaClientes(){
-  const l=clientes(),n=f=>dados.flux?String(l.filter(f).length):'sem dados';
-  const contratado=dados.cadastro&&minutasCompletas()?Math.round(dados.minutas.reduce((a,m)=>a+m.total_monthly_cents+m.total_yearly_cents/12,0)):null;
+  const l=clientes().filter(c=>!c.inativo),n=f=>dados.flux?String(l.filter(f).length):'sem dados';
+  const contratado=dados.cadastro&&minutasCompletas()?Math.round(dados.minutas.filter(m=>!dados.cadastro.some(k=>k.id===m.contact_id&&k.inactivated_at)).reduce((a,m)=>a+m.total_monthly_cents+m.total_yearly_cents/12,0)):null;
   return [h('div',{class:'grid kpis'},cartao('Clientes',dados.cadastro||dados.flux?String(l.length):'sem dados',dados.flux?dados.flux.contas+' conta(s) no FluX':'—'),
     cartao('Mensalidade contratada',reais(contratado),contratado===null?'lista de contratos incompleta':'registrada no cadastro, não é recebimento'),
     cartao('Pagantes FluX',n(c=>c.situacao==='ativo'&&c.assinatura!=='cortesia'),'assinatura em dia'),
@@ -328,6 +328,27 @@ function acoesAcesso(c){
     if(window.confirm('Bloquear a cortesia de '+email+'? Os dados do cliente não são apagados.'))void agir({acao:'revogar',email},nome,'Cortesia bloqueada.',e.target);
   }},'Bloquear acesso'));
   return acoes;
+}
+// Inativar esconde e pode ser desfeito; excluir é definitivo e o servidor recusa quando há histórico.
+function situacaoCadastro(c){
+  const k=c?.contato;
+  if(!k)return null;
+  const nome=c.nome||c.email||'este cliente',login=c.conta?.email;
+  const resto=login?' O login dele no FluX ('+login+') continua como está; para cortar o acesso, use "Bloquear acesso".':'';
+  const executar=async(botao,rpcNome,args,feito)=>{
+    botao.disabled=true;
+    try{await rpc(rpcNome,args);resultado(nome,feito+resto);await carregar()}
+    catch(e){resultado(nome,e.code==='23503'?'Este cliente tem histórico registrado e não pode ser excluído. Use "Inativar".':'Não foi possível concluir'+(e.code?' (código '+e.code+').':'. Atualize a lista antes de repetir.'))}
+  };
+  return h('div',{class:'acoes'},
+    h('button',{class:'btn',type:'button',onclick:e=>{
+      if(window.confirm((c.inativo?'Reativar ':'Inativar ')+nome+'?'+(c.inativo?'':' Ele sai da lista e dos totais, sem apagar nada.')+resto))
+        void executar(e.target,'lkz_adm_set_client_active',{p_id:k.id,p_active:c.inativo},c.inativo?'Cliente reativado.':'Cliente inativado.');
+    }},c.inativo?'Reativar cliente':'Inativar cliente'),
+    h('button',{class:'btn down',type:'button',onclick:e=>{
+      if(window.confirm('Excluir DEFINITIVAMENTE o cadastro de '+nome+', com os sistemas e valores registrados? Não dá para desfazer.'+resto))
+        void executar(e.target,'lkz_adm_delete_client',{p_id:k.id},'Cadastro excluído.');
+    }},'Excluir cliente'));
 }
 const centavos=t=>{
   const v=String(t).trim();
@@ -424,7 +445,7 @@ async function editor(c){
     h('div',{class:'acoes'},h('button',{class:'btn',type:'button',onclick:fechar},'Cancelar'),salvar));
   abrirDlg(h('h2',{},c?c.nome||c.email||'Cliente':'Cadastrar cliente'),form,
     c?.conta?h('h3',{},'Pagamentos do FluX'):null,c?.conta?historico(c):null,
-    c?.conta?validade(c):null,c?h('div',{class:'acoes'},acoesAcesso(c)):null);
+    c?.conta?validade(c):null,c?h('div',{class:'acoes'},acoesAcesso(c)):null,situacaoCadastro(c));
   try{
     const d=await rpc('lkz_adm_catalog_and_contract',{p_contact:k?.id||null});
     if(!Array.isArray(d?.catalog)||!Array.isArray(d?.contract?.items))throw new Error('resposta incompleta');

@@ -65,7 +65,7 @@ function criar(u){
     const t=totais(dados,mes),ruins=dados.conexoes.filter(c=>c.estado!=='ok').map(c=>c.banco);
     return h('div',{style:'margin-bottom:14px'},h('div',{class:'grid kpis'},u.cartao('Saldo nos bancos',din(t.saldo),'contas, hoje'),u.cartao('Usado nos cartões',din(t.usado),'inclui parcelas'),
       u.cartao('Limite livre',din(t.livre),'nos cartões'),u.cartao('Entrou no mês',din(t.entrou),'nas contas'),u.cartao('Gastos no mês',din(t.saiu),'contas e cartões')),
-      ruins.length?h('p',{class:'down',role:'alert'},'Fora dos totais, pois não foi possível ler ou precisa renovar: '+ruins.join(', ')+'.'):null,
+      ruins.length?h('p',{class:'down',role:'alert'},'Os totais podem estar desatualizados ou incompletos. Falha na leitura ou autorização a renovar: '+ruins.join(', ')+'.'):null,
       dados.truncado?h('p',{class:'down',role:'alert'},'Há mais movimentações do que o painel carrega; os totais do mês podem estar incompletos.'):null);
   }
   return{tela,geral,limpar(){vez++;dados=null;erro='';consultando=false}};
