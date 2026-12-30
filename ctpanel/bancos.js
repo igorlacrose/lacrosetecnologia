@@ -69,9 +69,12 @@ function alertas(conexoes,agora){
     c.consentimento_ate&&dias(c.consentimento_ate)<30?c.banco+': a autorização vence em '+Math.max(0,Math.floor(dias(c.consentimento_ate)))+' dias. Renove no Pluggy Passport.':null,
   ]).filter(Boolean);
 }
+// As marcas valem para o extrato inteiro: calcula uma vez por leitura, não a cada mês do gráfico.
+const marcas=new WeakMap();
+const foraDe=l=>marcas.get(l)||marcas.set(l,foraDosTotais(l)).get(l);
 // Aceita um mês (AAAA-MM) ou uma lista de meses do período escolhido.
 function totais(dados,mes){
-  const meses=[].concat(mes),fora=foraDosTotais(dados.lancamentos);
+  const meses=[].concat(mes),fora=foraDe(dados.lancamentos);
   const doMes=dados.lancamentos.filter(x=>meses.includes(x.data.slice(0,7))).map(x=>fora.has(x.id)?{...x,interno:true}:x),validos=doMes.filter(x=>!x.interno);
   const contas=dados.contas.filter(c=>c.tipo==='conta'),cartoes=dados.contas.filter(c=>c.tipo==='cartao');
   return{doMes,saldo:completo(contas,'saldo'),usado:completo(cartoes,'saldo'),livre:completo(cartoes,'disponivel'),
@@ -108,6 +111,7 @@ function criar(u){
     return[
       h('div',{class:'grid kpis'},u.cartao('Saldo em contas',din(t.saldo),'hoje'),u.cartao('Usado nos cartões',din(t.usado),'inclui parcelas'),u.cartao('Limite livre',din(t.livre),'nos cartões'),
         u.cartao('Entrou nas contas',din(t.entrou),'no mês escolhido'),u.cartao('Gastos no mês',din(t.saiu),'contas e cartões')),
+      grafico(),
       h('div',{class:'card'},h('h3',{},'Contas e cartões'),avisos.map(a=>h('p',{class:'down',role:'alert'},a)),
         tab([['Banco'],['Saldo / usado',1],['Limite livre',1],['Última fatura']],dados.contas.map(c=>h('tr',{},
           h('td',{},c.banco,h('br'),h('span',{class:'note'},(c.tipo==='cartao'?'Cartão':'Conta')+' · '+c.nome)),h('td',{class:'n'},din(c.saldo)),h('td',{class:'n'},c.tipo==='cartao'?din(c.disponivel):'—'),
@@ -122,6 +126,12 @@ function criar(u){
         aberta&&t.doMes.length>300?h('p',{class:'note'},'Mostrando as 300 mais recentes; os totais consideram todas.'):null,
         h('p',{class:'note'},'Não somam com os seus lançamentos, para não contar em dobro. Transferências entre suas contas, aplicações, pagamento de fatura, devoluções e empréstimo recebido ficam fora dos totais. Pix ou boleto no crédito conta uma vez, no cartão. O banco atualiza cerca de uma vez por dia.'))];
   }
+  // Doze meses de entradas e gastos, com as mesmas regras dos totais.
+  function grafico(){
+    const primeiro=dados.desde.slice(0,7);
+    const d=u.meses().filter(m=>m>=primeiro).map(m=>{const t=totais(dados,m);return{m,r:t.entrou/100,d:Math.max(0,t.saiu)/100}});
+    return u.barras('Meu dinheiro nos bancos · 12 meses',['Entrou','Gastos'],d,'Gastos','Pessoal: contas e cartões conectados. Não soma com o resultado da empresa.');
+  }
   // Resumo na Visão consolidada: os mesmos totais, sem misturar com o resultado da empresa.
   function geral(meses){
     const titulo=h('h3',{},'Meu dinheiro nos bancos');
@@ -132,7 +142,8 @@ function criar(u){
       u.cartao('Limite livre',din(t.livre),'nos cartões'),u.cartao('Entrou '+periodo,din(t.entrou),'nas contas'),u.cartao('Gastos '+periodo,din(t.saiu),'contas e cartões')),
       ruins.length?h('p',{class:'down',role:'alert'},'Os totais podem estar desatualizados ou incompletos. Falha na leitura ou autorização a renovar: '+ruins.join(', ')+'.'):null,
       alertas(dados.conexoes,Date.now()).map(a=>h('p',{class:'down',role:'alert'},a)),
-      dados.truncado?h('p',{class:'down',role:'alert'},'Há mais movimentações do que o painel carrega; os totais podem estar incompletos.'):null);
+      dados.truncado?h('p',{class:'down',role:'alert'},'Há mais movimentações do que o painel carrega; os totais podem estar incompletos.'):null,
+      grafico());
   }
   return{tela,geral,limpar(){vez++;dados=null;erro='';consultando=false}};
 }
