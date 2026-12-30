@@ -99,7 +99,7 @@ test('bancos: fatura, saldo anterior, devolução e empréstimo',()=>{
     mov('4','Neon',false,'saida',700,'Pagamento Fatura'),                  // parcial, sem par
     mov('5','Caixa',false,'entrada',300,'PIX RECEBIDO'),mov('6','Caixa',false,'saida',300,'DEVOLUCAO PIX ENVIADO'),
     mov('7','Neon',false,'entrada',5000,'Empréstimo recebido'),
-    mov('8','Caixa',false,'saida',60,'DEVOLUCAO PIX ENVIADO')]),[0,960]);  // devolução sem entrada continua saída
+    mov('8','Caixa',false,'saida',60,'DEVOLUCAO PIX ENVIADO')]),[-60,900]); // devolução sem par abate o que entrou
   // Só a saída chamada "fatura" consome o crédito; a outra de mesmo valor continua gasto.
   assert.deepEqual(somar([mov('1','Neon',true,'entrada',800,'Pagamento Fatura'),
     mov('2','Caixa',false,'saida',800,'PIX ENVIADO','2026-12-09'),mov('3','Neon',false,'saida',800,'Pagamento Fatura')]),[0,800]);
@@ -115,4 +115,13 @@ test('bancos: o par de fatura mais próximo vence, mesmo havendo saída anterior
   const t=carregar().totais({contas:[],lancamentos:[mov('compra','Caixa',false,'saida',50,'PIX ENVIADO','2026-12-30'),
     mov('paga','Caixa',false,'saida',50,'PAGAMENTO DE BOLETO','2027-01-01'),mov('cred','Caixa',true,'entrada',50,'PGTO.BOLETO REGISTRADO','2027-01-01')]},['2026-12','2027-01']);
   assert.equal(t.saiu,50);assert.equal(t.doMes.find(x=>x.id==='paga').interno,true);assert.equal(t.doMes.find(x=>x.id==='compra').interno,false);
+});
+
+test('pagamento do cartão sai dos gastos e devolução parcial diminui o que entrou',()=>{
+  const l=(id,cartao,tipo,centavos,descricao)=>({id,data:'2026-11-30',banco:'A',conta:cartao?'k':'c',cartao,tipo,centavos,descricao,categoria:''});
+  const t=carregar().totais({contas:[],lancamentos:[
+    l('1',false,'entrada',351006,'CRED PIX CHAVE'),l('2',false,'saida',100000,'DEVOLUCAO PIX ENVIADO'),
+    l('3',false,'saida',260000,'Pagamento Cartão de crédito'),l('4',true,'saida',5000,'Mercado')]},'2026-11');
+  assert.equal(t.entrou,251006);
+  assert.equal(t.saiu,5000);
 });

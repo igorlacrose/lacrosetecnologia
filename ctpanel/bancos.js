@@ -10,11 +10,12 @@ const completo=(l,campo)=>l.some(x=>x[campo]===null||x[campo]===undefined)?null:
 // O banco classifica mal vários movimentos e o mesmo dinheiro aparecia duas vezes. Estas regras marcam o
 // que não é gasto nem receita. Olham todos os lançamentos, para valer também na virada do mês.
 const PAGOU_FATURA=/pagamento (de )?fatura|pagamento recebido|pgto\.? ?boleto/i;   // crédito dentro do cartão
-const SAIDA_FATURA=/^pagamento (de )?fatura/i;                                      // débito na conta
+const SAIDA_FATURA=/^pagamento (de )?(fatura|cart[aã]o de cr[eé]dito)/i;                                      // débito na conta
 const SALDO_ANTERIOR=/total da fatura anterior|saldo (da fatura )?anterior/i;
 const CREDITO_DO_CARTAO=/cr[eé]dito para pix via cart|valor adicionado (na conta )?por cart/i;
 const PAGO_NO_CREDITO=/^pix cr[eé]dito |- boleto no cr[eé]dito$/i;
 const DEVOLUCAO=/devolu[cç]|estorno/i;
+const DEVOLVI=/^devolu[cç][aã]o (de )?pix/i;                                     // devolvi o que recebi a mais
 const dia=x=>Date.parse(x.data+'T00:00:00Z')/864e5;
 function foraDosTotais(l){
   const fora=new Set(),comCartao=new Set(l.filter(x=>x.cartao).map(x=>x.banco));
@@ -76,11 +77,13 @@ const foraDe=l=>marcas.get(l)||marcas.set(l,foraDosTotais(l)).get(l);
 function totais(dados,mes){
   const meses=[].concat(mes),fora=foraDe(dados.lancamentos);
   const doMes=dados.lancamentos.filter(x=>meses.includes(x.data.slice(0,7))).map(x=>fora.has(x.id)?{...x,interno:true}:x),validos=doMes.filter(x=>!x.interno);
+  // Devolução que sobrou sem par (valor diferente do recebido) não é gasto: diminui o que entrou.
+  const devolvido=somaDe(validos.filter(x=>x.tipo==='saida'&&!x.cartao&&DEVOLVI.test(x.descricao)));
   const contas=dados.contas.filter(c=>c.tipo==='conta'),cartoes=dados.contas.filter(c=>c.tipo==='cartao');
   return{doMes,saldo:completo(contas,'saldo'),usado:completo(cartoes,'saldo'),livre:completo(cartoes,'disponivel'),
-    entrou:somaDe(validos.filter(x=>x.tipo==='entrada'&&!x.cartao)),
+    entrou:somaDe(validos.filter(x=>x.tipo==='entrada'&&!x.cartao))-devolvido,
     // Compra no cartão é gasto; estorno no cartão abate do gasto.
-    saiu:somaDe(validos.filter(x=>x.tipo==='saida'))-somaDe(validos.filter(x=>x.tipo==='entrada'&&x.cartao))};
+    saiu:somaDe(validos.filter(x=>x.tipo==='saida'))-devolvido-somaDe(validos.filter(x=>x.tipo==='entrada'&&x.cartao))};
 }
 function criar(u){
   const {h}=u;
@@ -119,17 +122,17 @@ function criar(u){
         atualizar()),
       h('div',{class:'card'},h('h3',{},'Movimentações dos bancos'),
         tab([['Data'],['Descrição'],['Valor',1]],t.doMes.slice(0,aberta?300:CURTA).map(x=>h('tr',{},h('td',{},u.dataBR(x.data)),
-          h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.banco+(x.cartao?' · cartão':'')+' · '+x.categoria+(x.pendente?' · pendente':'')+(x.interno?' · fora dos totais':''))),
+          h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.banco+(x.cartao?' · cartão':'')+' · '+x.categoria+(x.pendente?' · pendente':'')+(x.interno?' · fora dos totais':!x.cartao&&x.tipo==='saida'&&DEVOLVI.test(x.descricao)?' · abate das entradas':''))),
           h('td',{class:'n'},(x.tipo==='entrada'?'+ ':'− ')+din(x.centavos)))),'Nenhuma movimentação neste mês.'),
         t.doMes.length>CURTA?h('button',{class:'btn nao-imprime',type:'button','aria-expanded':String(aberta),onclick:()=>{aberta=!aberta;u.desenhar()}},
           aberta?'Encolher movimentações':'Ver todas ('+t.doMes.length+')'):null,
         aberta&&t.doMes.length>300?h('p',{class:'note'},'Mostrando as 300 mais recentes; os totais consideram todas.'):null,
-        h('p',{class:'note'},'Não somam com os seus lançamentos, para não contar em dobro. Transferências entre suas contas, aplicações, pagamento de fatura, devoluções e empréstimo recebido ficam fora dos totais. Pix ou boleto no crédito conta uma vez, no cartão. O banco atualiza cerca de uma vez por dia.'))];
+        h('p',{class:'note'},'Não somam com os seus lançamentos, para não contar em dobro. Transferências entre suas contas, aplicações, pagamento de fatura, devoluções e empréstimo recebido ficam fora dos totais. Valor recebido a mais e devolvido diminui o que entrou. Pix ou boleto no crédito conta uma vez, no cartão. O banco atualiza cerca de uma vez por dia.'))];
   }
   // Doze meses de entradas e gastos, com as mesmas regras dos totais.
   function grafico(){
     const primeiro=dados.desde.slice(0,7);
-    const d=u.meses().filter(m=>m>=primeiro).map(m=>{const t=totais(dados,m);return{m,r:t.entrou/100,d:Math.max(0,t.saiu)/100}});
+    const d=u.meses().filter(m=>m>=primeiro).map(m=>{const t=totais(dados,m);return{m,r:Math.max(0,t.entrou)/100,d:Math.max(0,t.saiu)/100}});
     return u.barras('Meu dinheiro nos bancos · 12 meses',['Entrou','Gastos'],d,'Gastos','Pessoal: contas e cartões conectados. Não soma com o resultado da empresa.');
   }
   // Resumo na Visão consolidada: os mesmos totais, sem misturar com o resultado da empresa.
