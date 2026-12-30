@@ -440,7 +440,10 @@ async function editor(c){
 }
 
 /* ---------- navegação e desenho ---------- */
-function ir(destino){rota=destino;fecharBusca();desenhar();window.scrollTo(0,0)}
+function menu(abrir){$('menu').setAttribute('aria-expanded',String(abrir));$('menu').closest('aside').classList.toggle('aberto',abrir)}
+$('menu').onclick=()=>menu($('menu').getAttribute('aria-expanded')!=='true');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+function ir(destino){rota=destino;menu(false);fecharBusca();desenhar();window.scrollTo(0,0)}
 let anterior='';
 function desenhar(){
   if(!user)return;
