@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 const ler=p=>readFileSync(p,'utf8');
 const js=ler('ctpanel/central.js'),calc=ler('ctpanel/calculos.js'),html=ler('ctpanel/index.html'),fin=ler('ctpanel/financeiro.js');
 const sql=ler('supabase/migrations/20261229230000_lkz_adm_central_comando.sql');
@@ -20,6 +21,10 @@ test('central: CSP sem script inline e página fora dos buscadores',()=>{
   assert.match(html,/noindex/);
   assert.doesNotMatch(html.match(/script-src[^;]*/)[0],/unsafe/);
   assert.doesNotMatch(html,/<script(?![^>]*\bsrc=)/);
+  // Nenhum script de terceiro: a biblioteca é servida pelo próprio site, idêntica à do npm (2.117.3).
+  assert.doesNotMatch(html,/<script[^>]*src="(https?:)?\/\//);
+  const lib=readFileSync('ctpanel/vendor/supabase-2.117.3.js');
+  assert.equal(createHash('sha256').update(lib).digest('hex'),'d6a5c4414a5d4ce646d9c1de223aa7067d3ff664c15394ffeb7fcffc763354a3');
 });
 test('financeiro: cada dono só enxerga o próprio, com MFA, sem exclusão definitiva',()=>{
   assert.ok(sql.includes('alter table public.financeiro_lancamentos enable row level security'));
