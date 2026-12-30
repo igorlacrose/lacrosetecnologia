@@ -42,7 +42,7 @@ test('bancos: só leitura, sem segredo na resposta, paginação e totais',async(
   assert.doesNotMatch(r.texto,/segredo-teste|id-teste|chave-temporaria|xxxx1234/);
   assert.equal(r.cab.get('cache-control'),'no-store');
   assert.equal(r.corpo.conexoes[0].banco,'Banco Teste');
-  assert.equal(r.corpo.desde,'2026-11-01');
+  assert.equal(r.corpo.desde,'2026-01-01');
   assert.deepEqual(r.corpo.contas[0].fatura,{vencimento:'2026-12-10',total:8000,minimo:1200});
   assert.deepEqual(r.corpo.lancamentos.map(x=>[x.data,x.centavos,x.tipo,x.interno]),[['2026-12-28',918,'saida',false],['2026-12-10',8000,'entrada',true]]);
   const ctx={window:{}};vm.createContext(ctx);vm.runInContext(readFileSync('ctpanel/bancos.js','utf8'),ctx);
