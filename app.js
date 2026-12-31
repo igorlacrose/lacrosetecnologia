@@ -1552,8 +1552,8 @@ function updatePreview(){
 
   if(bar){
 
-    bar.style.width=
-      score+'%';
+    bar.style.transform=
+      'scaleX('+score/100+')';
   }
 
 

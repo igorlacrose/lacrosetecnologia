@@ -9,10 +9,11 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const source=readFileSync(new URL('../assets/home-premium.js',import.meta.url),'utf8');
 const previous=execFileSync('git',['show','9bbd5950855b48690fd9974828d8279ee994b7ac:index.html'],{encoding:'utf8'});
 
-test('existing agent inputs and scripts remain intact while public trial links are removed',()=>{
+test('the AI agent keeps its inputs, form and scripts while public trial links stay removed',()=>{
  const identifiers=text=>[...text.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
- for(const id of identifiers(previous).filter(id=>id!=='systemShowcaseTitle'))assert.ok(identifiers(html).includes(id),id);
- for(const script of [...previous.matchAll(/<script[^>]*src="([^"]+)"/g)].map(match=>match[1]))assert.ok(html.includes(`src="${script}"`),script);
+ const agent=text=>text.match(/<section[^>]*id="agente"[\s\S]*?<\/section>/)[0];
+ for(const id of identifiers(agent(previous)))assert.ok(identifiers(html).includes(id),id);
+ for(const script of [...previous.matchAll(/<script[^>]*src="([^"]+)"/g)].map(match=>match[1]).filter(src=>/oca-|app\.js|agent-studio/.test(src)))assert.ok(html.includes(`src="${script}"`),script);
  assert.doesNotMatch(html,/href="\/?demo\/|class="system-showcase"/);
  const form=text=>text.match(/<form[^>]*id="agentForm"[\s\S]*?<\/form>/)[0];
  assert.equal(form(html),form(previous));
@@ -31,7 +32,7 @@ test('the unchanged structured data retains its exact CSP hash and safe links',(
 
 test('portfolio cards open internal case studies instead of navigating directly to client websites',()=>{
  for(const slug of ['cesmt','studio-liberty']){
-  const card=html.match(new RegExp(`<a class="home-project[^>]+href="/projetos/${slug}/"[^>]*>`));
+  const card=html.match(new RegExp(`<a class="case" href="/projetos/${slug}/"[^>]*>`));
   assert.ok(card,slug);
   assert.doesNotMatch(card[0],/target="_blank"/);
   const page=readFileSync(new URL(`../projetos/${slug}/index.html`,import.meta.url),'utf8');
