@@ -5,3 +5,8 @@
 # Do not copy this setting to administrative or operational Edge Functions.
 [functions.oca-interpret]
 verify_jwt = false
+
+# Agente conversacional público: mesmas barreiras obrigatórias do handler
+# (Origin, Turnstile, rate limit e reserva mensal antes da chamada paga).
+[functions.oca-chat]
+verify_jwt = false
