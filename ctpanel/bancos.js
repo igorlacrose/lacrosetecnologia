@@ -101,7 +101,7 @@ function criar(u){
     consultando=false;u.desenhar();
   }
   const din=c=>c===null||c===undefined?'—':u.brl(c/100);
-  const tab=(titulos,linhas,vazio)=>h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:640px'},h('thead',{},h('tr',{},titulos.map(([t,n])=>h('th',{class:n?'n':''},t)))),
+  const tab=(titulos,linhas,vazio,tipo='')=>h('div',{class:'scroll'},h('table',{class:'esq'+tipo,style:'min-width:640px'},h('thead',{},h('tr',{},titulos.map(([t,n])=>h('th',{class:n?'n':''},t)))),
     h('tbody',{},linhas.length?linhas:h('tr',{},h('td',{colSpan:titulos.length},vazio)))));
   const atualizar=()=>h('button',{class:'btn nao-imprime',type:'button',onclick:()=>{dados=null;erro='';u.desenhar()}},'Atualizar bancos');
   function tela(mes){
@@ -117,13 +117,13 @@ function criar(u){
       grafico(),
       h('div',{class:'card'},h('h3',{},'Contas e cartões'),avisos.map(a=>h('p',{class:'down',role:'alert'},a)),
         tab([['Banco'],['Saldo / usado',1],['Limite livre',1],['Última fatura']],dados.contas.map(c=>h('tr',{},
-          h('td',{},c.banco,h('br'),h('span',{class:'note'},(c.tipo==='cartao'?'Cartão':'Conta')+' · '+c.nome)),h('td',{class:'n'},din(c.saldo)),h('td',{class:'n'},c.tipo==='cartao'?din(c.disponivel):'—'),
+          h('td',{},c.banco,h('br'),h('span',{class:'note'},(c.tipo==='cartao'?'Cartão':'Conta')+' · '+c.nome)),h('td',{class:'n','data-l':c.tipo==='cartao'?'Usado':'Saldo'},din(c.saldo)),h('td',{class:'n'},c.tipo==='cartao'?din(c.disponivel):'—'),
           h('td',{},c.fatura?[u.dataBR(c.fatura.vencimento)+' · '+din(c.fatura.total),h('br'),h('span',{class:'note'},'mínimo '+din(c.fatura.minimo))]:'—'))),'Nenhuma conta encontrada.'),
         atualizar()),
       h('div',{class:'card'},h('h3',{},'Movimentações dos bancos'),
         tab([['Data'],['Descrição'],['Valor',1]],t.doMes.slice(0,aberta?300:CURTA).map(x=>h('tr',{},h('td',{},u.dataBR(x.data)),
           h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.banco+(x.cartao?' · cartão':'')+' · '+x.categoria+(x.pendente?' · pendente':'')+(x.interno?' · fora dos totais':!x.cartao&&x.tipo==='saida'&&DEVOLVI.test(x.descricao)?' · abate das entradas':''))),
-          h('td',{class:'n'},(x.tipo==='entrada'?'+ ':'− ')+din(x.centavos)))),'Nenhuma movimentação neste mês.'),
+          h('td',{class:'n'},(x.tipo==='entrada'?'+ ':'− ')+din(x.centavos)))),'Nenhuma movimentação neste mês.',' mov'),
         t.doMes.length>CURTA?h('button',{class:'btn nao-imprime',type:'button','aria-expanded':String(aberta),onclick:()=>{aberta=!aberta;u.desenhar()}},
           aberta?'Encolher movimentações':'Ver todas ('+t.doMes.length+')'):null,
         aberta&&t.doMes.length>300?h('p',{class:'note'},'Mostrando as 300 mais recentes; os totais consideram todas.'):null,

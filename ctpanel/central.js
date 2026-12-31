@@ -233,9 +233,10 @@ function grafico(){
 // Barras de entrada e saída por mês; serve ao resultado da empresa e ao dinheiro nos bancos.
 function barras(titulo,[nomeR,nomeD],d,temDespesa,nota){
   const max=Math.max(10,...d.map(x=>Math.max(x.r,x.d))),passo=Math.pow(10,Math.floor(Math.log10(max))),topo=Math.ceil(max/passo*2)/2*passo;
-  const x0=54,y0=218,alt=200,cw=(720-x0-6)/12,bw=Math.min(18,cw/2-5);
-  const svg=s('svg',{class:'chart',viewBox:'0 0 720 244',role:'img','aria-label':nomeR+' e '+nomeD.toLowerCase()+' por mês',style:'min-width:520px'});
-  for(let i=0;i<=4;i++){const y=y0-alt*i/4;svg.append(s('line',{class:'grid-l',x1:x0,x2:720,y1:y,y2:y}),s('text',{x:x0-8,y:y+4,'text-anchor':'end'},oculto?'••':(topo*i/4).toLocaleString('pt-BR',{maximumFractionDigits:0})))}
+  // No celular o desenho é mais estreito: cabe na tela sem encolher as letras.
+  const W=estreita.matches?360:720,x0=estreita.matches?44:54,y0=218,alt=200,cw=(W-x0-6)/12,bw=Math.min(18,cw/2-(estreita.matches?3:5));
+  const svg=s('svg',{class:'chart',viewBox:'0 0 '+W+' 244',role:'img','aria-label':nomeR+' e '+nomeD.toLowerCase()+' por mês'});
+  for(let i=0;i<=4;i++){const y=y0-alt*i/4;svg.append(s('line',{class:'grid-l',x1:x0,x2:W,y1:y,y2:y}),s('text',{x:x0-8,y:y+4,'text-anchor':'end'},oculto?'••':(topo*i/4).toLocaleString('pt-BR',{maximumFractionDigits:0})))}
   d.forEach((x,k)=>{
     const c=x0+cw*k+cw/2,rotulo=NOMES_MES[Number(x.m.slice(5))-1];
     const tip=rotulo+' '+x.m.slice(0,4)+'\n'+nomeR+' '+brl(x.r)+'\n'+(temDespesa===null?nomeD+' sem dados':temDespesa+' '+brl(x.d));
@@ -563,6 +564,23 @@ document.addEventListener('pointermove',e=>{
   tip.textContent=el.getAttribute('data-tip');tip.style.opacity=1;
   tip.style.left=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY+12)+'px';
 });
+
+/* ---------- tabelas no celular ---------- */
+// Cada célula leva o nome da coluna: em tela estreita a linha vira um cartão, sem rolar para o lado.
+const estreita=window.matchMedia('(max-width:700px)');
+function rotular(raiz){
+  for(const tabela of raiz.querySelectorAll('table')){
+    const nomes=[...tabela.querySelectorAll('thead th')].map(t=>t.textContent);
+    if(!nomes.length)continue;
+    tabela.classList.add('cartoes');
+    for(const linha of tabela.querySelectorAll('tbody tr'))[...linha.children].forEach((td,i)=>{
+      if(!td.hasAttribute('data-l'))td.setAttribute('data-l',nomes[i]||'');
+      td.toggleAttribute('data-vazio',td.textContent==='—');
+    });
+  }
+}
+for(const id of ['view','dlg']){const alvo=$(id);new MutationObserver(()=>rotular(alvo)).observe(alvo,{childList:true,subtree:true})}
+estreita.addEventListener('change',()=>desenhar());
 
 /* ---------- busca no menu ---------- */
 let achados=[],sel=0;
