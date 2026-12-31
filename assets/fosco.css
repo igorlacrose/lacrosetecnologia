@@ -78,3 +78,18 @@ h1 em,h2 em,h3 em,.section-heading h2 em,.home-projects-heading h2 em,#closingTi
 .network-lines{width:min(420px,100%)}
 @media(max-width:420px){.network-lines{width:calc(100% - 24px)}}
 @media(max-width:480px){#agente .quick-starts button{min-height:72px;align-content:center}}
+/* efeitos recriados só com transform e opacity */
+@keyframes fx-breathe{0%,100%{opacity:.82;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes fx-ring{0%{opacity:.8;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes fx-glow{0%,100%{opacity:0}45%{opacity:1}}
+@keyframes fx-dash{0%,100%{opacity:.35}50%{opacity:1}}
+#agente .agent-studio-logo-object img{animation:fx-breathe 6s ease-in-out infinite}
+#agente .online-dot{position:relative;animation:none}
+#agente .online-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:#84b6fe;animation:fx-ring 2.6s ease-out infinite}
+#agente .agent-studio-focus,#agente .agent-studio-newinfo{position:relative;animation:none}
+#agente .agent-studio-focus::after,#agente .agent-studio-newinfo::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;animation:fx-glow .95s ease}
+#agente .agent-studio-focus::after{box-shadow:0 0 0 4px rgba(132,182,254,.45),0 0 27px rgba(94,160,245,.4)}
+#agente .agent-studio-newinfo::after{background:rgba(94,160,245,.24)}
+#agente .score-track i{width:100%!important;transform-origin:left;transform:scaleX(0);transition:transform .35s ease}
+.network-lines path{animation:fx-dash 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#agente .agent-studio-logo-object img,#agente .online-dot::after,#agente .agent-studio-focus::after,#agente .agent-studio-newinfo::after,.network-lines path{animation:none!important}#agente .score-track i{transition:none}}
