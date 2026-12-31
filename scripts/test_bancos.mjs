@@ -125,3 +125,14 @@ test('pagamento do cartão sai dos gastos e devolução parcial diminui o que en
   assert.equal(t.entrou,251006);
   assert.equal(t.saiu,5000);
 });
+
+test('bancos: atualização parcial do banco é sinalizada, não passa por completa',async()=>{
+  const com=async extra=>{
+    const base=pluggy([]),fetch=async(url,op)=>new URL(url).pathname==='/items/'+ITEM?new Response(JSON.stringify({connector:{name:'MeuPluggy'},status:'UPDATED',...extra})):base(url,op);
+    const h=criarHandler({env,fetch,autenticar:async()=>dono,agora:()=>new Date('2026-12-31T12:00:00Z')});
+    return(await(await h(pedir())).json()).conexoes[0].estado;
+  };
+  assert.equal(await com({executionStatus:'PARTIAL_SUCCESS'}),'parcial');
+  assert.equal(await com({executionStatus:'PARTIAL_SUCCESS',statusDetail:{creditCards:{isUpdated:false}}}),'parcial');
+  assert.equal(await com({executionStatus:'PARTIAL_SUCCESS',statusDetail:{loans:{isUpdated:false},accounts:{isUpdated:true}}}),'ok');
+});
