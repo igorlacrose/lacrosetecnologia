@@ -146,7 +146,7 @@ function setupWorker() {
     },
     caches: {
       async open() { return cache; },
-      async keys() { return [prefix + 'v6-premium-approved', prefix + 'v9-revisao', 'other-app-cache']; },
+      async keys() { return [prefix + 'v6-premium-approved', prefix + 'v10-novo-visual', 'other-app-cache']; },
       async delete(key) { deleted.push(key); }
     },
     async fetch() { if (offline) throw new Error('offline'); return new Response('fresh card'); }

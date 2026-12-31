@@ -1,0 +1,5 @@
+#agente .agent-studio-mascot,#agente .agent-studio-logo-scene{display:none}
+#agente h2,#agente h3{font-family:Saira,sans-serif}
+#agente,#agente button,#agente textarea{font-family:Figtree,sans-serif}
+#agente .msg.user{background:#d4148f;color:#fff}
+#agente .agent-form button{background:#d4148f;color:#fff;border-color:#d4148f}
