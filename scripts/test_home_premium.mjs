@@ -13,7 +13,7 @@ test('the AI agent keeps its inputs, form and scripts while public trial links s
  const identifiers=text=>[...text.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
  const agent=text=>text.match(/<section[^>]*id="agente"[\s\S]*?<\/section>/)[0];
  for(const id of identifiers(agent(previous)))assert.ok(identifiers(html).includes(id),id);
- for(const script of [...previous.matchAll(/<script[^>]*src="([^"]+)"/g)].map(match=>match[1]).filter(src=>/oca-|app\.js|agent-studio/.test(src)))assert.ok(html.includes(`src="${script}"`),script);
+ for(const script of [...previous.matchAll(/<script[^>]*src="([^"]+)"/g)].map(match=>match[1]).filter(src=>/oca-|app\.js|agent-studio/.test(src))){const file=script.split('?')[0];assert.ok(html.includes(`src="${file}"`)||html.includes(`src="${file}?`),script);}
  assert.doesNotMatch(html,/href="\/?demo\/|class="system-showcase"/);
  const form=text=>text.match(/<form[^>]*id="agentForm"[\s\S]*?<\/form>/)[0];
  assert.equal(form(html),form(previous));

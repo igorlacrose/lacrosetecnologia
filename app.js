@@ -292,46 +292,70 @@ const INTENT_LABELS={
 const ADVISOR=window.LacroseOcaAdvisor;
 const OCA_KNOWLEDGE=window.LacroseOcaKnowledge;
 const OCA_TURNSTILE=window.LacroseOcaTurnstile;
-const OCA_INTERPRET_ENDPOINT='https://icrtewhazpfauuroswri.supabase.co/functions/v1/oca-interpret';
-let ocaInterpretPending=false,ocaInterpretEpoch=0,ocaInterpretAbort=null;
-let ocaApprovedTopic='unknown';
+const OCA_CHAT_ENDPOINT='https://icrtewhazpfauuroswri.supabase.co/functions/v1/oca-chat';
+const OCA_SENSITIVE=/@|https?:\/\/|(?:\d[\s.\-()\/]*){7,}|\b(?:senha|password|token|credencial|cpf|cnpj)\b/i;
+const OCA_AI_FIELDS=['problem','segment','current','urgency','location'];
+let ocaChatPending=false,ocaChatEpoch=0,ocaChatAbort=null;
 
-function mayAskOcaAi(text,meta,wasCompleted){
-  if(wasCompleted||state.oca||meta.fromQuick||state.awaiting!=='problem'||
-     ocaInterpretPending||!OCA_TURNSTILE?.available()||
-     OCA_KNOWLEDGE?.isSpecificRequest(text))return false;
-  // Não usar IA para diagnósticos extensos nem para dados pessoais.
-  if(text.length>320||/@|https?:\/\/|(?:\d[\s.\-()]*){7,}/i.test(text))return false;
-  return /\?|^(?:voc[eê]s|a lacrose|essa empresa|qual|quais|como|onde|por que|ser[aá] que|tem como)\b/i.test(text);
+// A IA conduz só o diagnóstico em texto livre. Opções rápidas, contato e
+// dados pessoais continuam no roteiro local, sem sair do site.
+function mayUseOcaChat(text,meta,wasCompleted){
+  return !wasCompleted&&!state.oca&&!meta.fromQuick&&!ocaChatPending&&
+    OCA_AI_FIELDS.includes(state.awaiting)&&!!OCA_TURNSTILE?.available()&&
+    text.length<=1200&&!OCA_SENSITIVE.test(text);
 }
-async function classifyOcaQuestion(text){
-  // O desafio público não é prova de autorização: o backend validará Siteverify.
-  const epoch=ocaInterpretEpoch;
+async function askOcaChat(text){
+  const epoch=ocaChatEpoch;
   const challenge=await OCA_TURNSTILE?.acquire();
-  if(!challenge||epoch!==ocaInterpretEpoch)return null;
+  if(!challenge||epoch!==ocaChatEpoch)return null;
   const controller=new AbortController();
-  ocaInterpretAbort=controller;
-  const timeout=setTimeout(()=>controller.abort(),6800);
+  ocaChatAbort=controller;
+  const timeout=setTimeout(()=>controller.abort(),10000);
+  const history=state.messages.slice(0,-1)
+    .filter(m=>!OCA_SENSITIVE.test(m.text))
+    .slice(-8)
+    .map(m=>({role:m.role,text:m.text.slice(0,600)}));
   try{
-    const response=await fetch(OCA_INTERPRET_ENDPOINT,{
+    const response=await fetch(OCA_CHAT_ENDPOINT,{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       credentials:'omit',
       signal:controller.signal,
       body:JSON.stringify({
-        sessionId:agentSessionId,question:text,lastTopic:ocaApprovedTopic,
-        turnstileToken:challenge
+        sessionId:agentSessionId,message:text,history,turnstileToken:challenge
       })
     });
     if(!response.ok)return null;
     const data=await response.json();
-    if(!data?.ok||typeof data.id!=='string')return null;
-    return OCA_KNOWLEDGE?.entry(data.id)||null;
+    return data?.ok&&typeof data.reply==='string'&&data.reply?data:null;
   }catch{return null;}
   finally{
     clearTimeout(timeout);
-    if(ocaInterpretAbort===controller)ocaInterpretAbort=null;
+    if(ocaChatAbort===controller)ocaChatAbort=null;
   }
+}
+function cancelOcaChat(){
+  ++ocaChatEpoch;
+  OCA_TURNSTILE?.cancel();
+  ocaChatAbort?.abort();
+  ocaChatAbort=null;
+  ocaChatPending=false;
+  if(el.input)el.input.disabled=false;
+}
+function applyOcaTurn(turn){
+  const l=state.lead;
+  for(const field of OCA_AI_FIELDS){
+    const value=clean(turn.fields?.[field]);
+    if(value)l[field]=field==='urgency'?normalizeUrgency(value):value;
+  }
+  if(l.problem&&!l.intent)l.intent=detectIntent(l.problem)||'melhoria';
+  if(el.quick)el.quick.style.display='none';
+  updatePreview();
+  // Diagnóstico claro: o roteiro local assume e pede o contato.
+  if(turn.done&&l.problem&&l.segment&&l.current){askNext();return;}
+  state.awaiting=nextMissing();
+  if(!OCA_AI_FIELDS.includes(state.awaiting)){askNext();return;}
+  agentSay(turn.reply,200);
 }
 const OCA_SITE='Site integrado com sistema personalizado';
 const OCA_SITE_OPENING='Qual é o seu negócio e o que você quer que o site ou projeto faça ou integre? O orçamento depende do escopo que definirmos juntos.';
@@ -2473,7 +2497,7 @@ async function submitText(
     clean(text);
 
 
-  if(!text||ocaInterpretPending){
+  if(!text||ocaChatPending){
     return;
   }
 
@@ -2511,34 +2535,27 @@ async function submitText(
       updatePreview();
     }
     state.faqContext=directAnswer.context;
-    if(approvedMatch)ocaApprovedTopic=approvedMatch.id;
     const continueAfterContact=state.awaiting==='contact' && Boolean(state.lead.contact);
     agentSay(directAnswer.text,260,continueAfterContact?()=>askNext():undefined);
     return;
   }
-  // Perguntas comerciais desconhecidas: IA escolhe somente ID aprovado.
-  // Se faltar chave, saldo, rede ou confiança, o fluxo anterior segue intacto.
-  if(mayAskOcaAi(text,meta,wasCompleted)){
-    const epoch=ocaInterpretEpoch;
-    ocaInterpretPending=true;
+  // Conversa com IA. Sem chave, saldo, rede ou resposta segura, segue o roteiro.
+  if(mayUseOcaChat(text,meta,wasCompleted)){
+    const epoch=ocaChatEpoch;
+    ocaChatPending=true;
     if(el.input)el.input.disabled=true;
-    setOcaStatus('Verificando segurança e interpretando sua pergunta...');
-    let matched=null;
-    try{matched=await classifyOcaQuestion(text);}
+    setOcaStatus('Verificando segurança e preparando a resposta...');
+    let turn=null;
+    try{turn=await askOcaChat(text);}
     finally{
-      if(epoch===ocaInterpretEpoch){
-        ocaInterpretPending=false;
+      if(epoch===ocaChatEpoch){
+        ocaChatPending=false;
         if(el.input)el.input.disabled=false;
         setOcaStatus('');
       }
     }
-    if(epoch!==ocaInterpretEpoch)return;
-    if(matched){
-      state.faqContext={kind:'approved',id:matched.id};
-      ocaApprovedTopic=matched.id;
-      agentSay(matched.answer,260);
-      return;
-    }
+    if(epoch!==ocaChatEpoch)return;
+    if(turn){state.faqContext=null;absorbKnown(text);applyOcaTurn(turn);return;}
   }
   state.faqContext=null;
 
@@ -2646,13 +2663,8 @@ function startIntent(
   label,
   oca=false
 ){
-  // Iniciar novo tema cancela a classificação antiga sem perder o histórico.
-  ++ocaInterpretEpoch;
-  OCA_TURNSTILE?.cancel();
-  ocaInterpretAbort?.abort();
-  ocaInterpretAbort=null;
-  ocaInterpretPending=false;
-  if(el.input)el.input.disabled=false;
+  // Iniciar novo tema cancela a resposta antiga sem perder o histórico.
+  cancelOcaChat();
   setOcaStatus('');
 
   state.oca=oca;
@@ -2705,13 +2717,7 @@ function startIntent(
    ========================================================= */
 
 function resetAgent(){
-  ++ocaInterpretEpoch;
-  OCA_TURNSTILE?.cancel();
-  ocaInterpretAbort?.abort();
-  ocaInterpretAbort=null;
-  ocaInterpretPending=false;
-  ocaApprovedTopic='unknown';
-  if(el.input)el.input.disabled=false;
+  cancelOcaChat();
 
   const hadVisitorActivity=
     state.messages.some(
@@ -2854,7 +2860,7 @@ if(el.form){
       e.preventDefault();
 
 
-      if(ocaInterpretPending)return;
+      if(ocaChatPending)return;
       const text=
         el.input.value;
 

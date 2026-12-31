@@ -66,6 +66,8 @@ jobs:
         run: |
           node --check assets/oca-knowledge.js
           node --test scripts/test_oca_supervised.cjs
+          node --check supabase/functions/oca-chat/handler.js
+          node --test scripts/test_oca_chat.mjs
 
       - name: Testar Turnstile e bloqueios de chamadas pagas
         run: |

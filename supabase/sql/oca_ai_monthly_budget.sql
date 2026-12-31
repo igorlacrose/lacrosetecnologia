@@ -1,6 +1,6 @@
 -- OCA IA — orçamento mensal transacional com controle de replay de Turnstile.
 -- MIGRAÇÃO AINDA NÃO EXECUTADA. Exige backup, homologação e revisão de grants.
--- Cada chamada paga reserva US$ 0,002; máximo de US$ 2,00/mês (UTC).
+-- Cada chamada paga reserva US$ 0,002; máximo de US$ 5,00/mês (UTC).
 -- Não armazena perguntas, respostas, IPs, e-mails nem tokens do widget em claro.
 BEGIN;
 
@@ -39,7 +39,7 @@ DECLARE
 BEGIN
   IF p_token_hash IS NULL OR p_token_hash !~ '^[a-f0-9]{64}$' OR
      p_micro_usd IS DISTINCT FROM 2000 OR p_limit_micro_usd IS NULL OR
-     p_limit_micro_usd < 2000 OR p_limit_micro_usd > 2000000 THEN
+     p_limit_micro_usd < 2000 OR p_limit_micro_usd > 5000000 THEN
     RETURN false;
   END IF;
 

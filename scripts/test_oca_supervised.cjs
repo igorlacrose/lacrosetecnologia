@@ -56,11 +56,11 @@ test('pedido de projeto e consulta desconhecida não são inventados',()=>{
 test('aplicação preserva FAQ anterior e só envia para IA perguntas elegíveis',()=>{
   assert.match(js,/const directAnswer=ADVISOR\?\.answerTurn\(text,state\.lead,state\.faqContext\)/);
   assert.match(js,/const approvedMatch=OCA_KNOWLEDGE\?\.match\(text\)/);
-  assert.match(js,/if\(mayAskOcaAi\(text,meta,wasCompleted\)\)/);
+  assert.match(js,/if\(mayUseOcaChat\(text,meta,wasCompleted\)\)/);
   assert.match(js,/if\(!response\.ok\)return null/);
-  assert.match(js,/if\(epoch!==ocaInterpretEpoch\)return/);
-  assert.match(js,/ocaInterpretAbort\?\.abort\(\)/);
-  assert.ok(js.indexOf('if(mayAskOcaAi(')<js.indexOf('setAwaited(',js.indexOf('async function submitText(')));
+  assert.match(js,/if\(epoch!==ocaChatEpoch\)return/);
+  assert.match(js,/ocaChatAbort\?\.abort\(\)/);
+  assert.ok(js.indexOf('if(mayUseOcaChat(')<js.indexOf('setAwaited(',js.indexOf('async function submitText(')));
   assert.doesNotMatch(js,/OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
@@ -104,7 +104,7 @@ test('banco reserva mensalmente de forma atômica, com RLS e sem log de mensagen
   assert.match(sql,/ENABLE ROW LEVEL SECURITY/);
   assert.match(sql,/ON CONFLICT \(tenant_slug,month_utc\) DO UPDATE/);
   assert.match(sql,/p_limit_micro_usd-EXCLUDED\.reserved_micro_usd/);
-  assert.match(sql,/p_limit_micro_usd > 2000000/);
+  assert.match(sql,/p_limit_micro_usd > 5000000/);
   assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.oca_ai_reserve_monthly[\s\S]*?TO service_role/);
   assert.doesNotMatch(sql,/GRANT EXECUTE ON FUNCTION public\.oca_ai_reserve_monthly[\s\S]*?TO (?:anon|authenticated)/);
   assert.doesNotMatch(sql,/message_text|prompt_content|raw_question|client_email|phone_number/i);

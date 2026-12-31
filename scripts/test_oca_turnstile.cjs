@@ -130,7 +130,8 @@ test('modelo não autoriza preço, venda, ou alteração comercial',()=>{
 test('função anônima exige configuração JWT específica e não expõe outras funções',()=>{
   assert.match(supabaseConfig,/\[functions\.oca-interpret\]\s+verify_jwt\s*=\s*false/);
   const functionSections=supabaseConfig.match(/\[functions\.[^\]]+\]/g)||[];
-  assert.deepEqual(functionSections,['[functions.oca-interpret]']);
+  assert.deepEqual(functionSections,['[functions.oca-interpret]','[functions.oca-chat]']);
+  assert.match(supabaseConfig,/\[functions\.oca-chat\]\s+verify_jwt\s*=\s*false/);
   assert.match(api,/result\?\.success!==true/);
   assert.match(api,/p_limit_micro_usd:budget/);
 });
