@@ -1,5 +1,5 @@
 const PREFIX='lacrose-card:'+self.registration.scope+':';
-const CACHE=PREFIX+'v8-polvo';
+const CACHE=PREFIX+'v9-revisao';
 const SHARED=['/assets/logo-lt.svg','/assets/octo.js','/igor/fonts/manrope-latin.woff2'];
 const ASSETS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','card.css','card.js','qr-card.png',...SHARED];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));

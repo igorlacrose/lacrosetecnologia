@@ -11,7 +11,7 @@ h1{font-size:38px;line-height:1.05;letter-spacing:-.035em;font-weight:800;text-a
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--b);color:#fff;text-decoration:none;font-weight:800;font-size:17px;padding:17px;border-radius:8px}
 .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .acts>*{background:var(--s);border:1px solid var(--l);border-radius:8px;color:var(--t);font:600 12px M,system-ui;display:flex;flex-direction:column;align-items:center;gap:8px;padding:13px 2px;text-decoration:none;cursor:pointer}
-svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.acts svg{color:#6fb4ff}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.acts svg{color:#7bb1fe}
 nav{margin-top:28px;border-top:1px solid var(--l)}
 nav a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 2px;border-bottom:1px solid var(--l);color:var(--t);text-decoration:none}
 nav b{display:block;font-size:16px}nav span span{display:block;color:var(--m);font-size:13px}nav svg{color:var(--m);flex:none}
@@ -19,4 +19,7 @@ footer{text-align:center;color:var(--m);font-size:13px;margin-top:26px}
 dialog{margin:auto;border:1px solid var(--l);border-radius:12px;background:var(--s);color:var(--t);padding:26px;text-align:center;width:min(320px,90vw)}dialog::backdrop{background:rgba(5,7,10,.82)}
 dialog img{width:220px;height:220px;background:#fff;padding:10px;border-radius:8px;display:block;margin:16px auto}dialog button{background:none;border:1px solid var(--l);color:var(--t);font:700 14px M,system-ui;border-radius:8px;padding:11px 26px;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--t);color:#14171c;font-weight:700;font-size:13px;padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}#toast.on{opacity:1}
-:focus-visible{outline:3px solid #7fb2ff;outline-offset:3px}
+:focus-visible{outline:3px solid #7db3ff;outline-offset:3px}
+h1,.role,.line{text-align:left}.line{margin-inline:0}
+.wa,.acts>*,dialog button{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
