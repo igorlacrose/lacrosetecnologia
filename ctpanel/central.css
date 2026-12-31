@@ -158,3 +158,28 @@ dialog label.marca{display:flex;align-items:center;gap:8px;font-size:14px;color:
 .cat i{grid-column:1/-1;height:6px;border-radius:6px;background:var(--des)}
 .entrada label.lembrar{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .entrada label.lembrar input{width:20px;height:20px;margin:0;flex:none}
+
+@media screen and (max-width:700px){
+ table.cartoes{display:block;min-width:0!important}
+ table.cartoes thead{display:none}
+ table.cartoes tbody{display:grid;gap:10px}
+ table.cartoes tr{display:block;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--surface)}
+ table.cartoes td{display:flow-root;position:static!important;border:0;padding:3px 0;text-align:right!important;white-space:normal!important;overflow-wrap:anywhere;background:none}
+ table.cartoes td::before{content:attr(data-l);float:left;margin-right:12px;color:var(--muted);font-size:13px}
+ table.cartoes td:first-child,table.cartoes td[colspan],table.cartoes td[data-l=""]{text-align:left!important}
+ table.cartoes td:first-child::before,table.cartoes td[colspan]::before,table.cartoes td[data-l=""]::before{content:none}
+ table.cartoes td:first-child{font-weight:700;color:var(--strong)}
+ table.cartoes td:first-child .note{font-weight:400}
+ table.cartoes td[data-vazio]:not(:first-child){display:none}
+ table.cartoes td.acoes-linha{padding-top:8px}
+ table.cartoes.mov tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+ table.cartoes.mov td{grid-column:1/-1;text-align:left!important}
+ table.cartoes.mov td::before{content:none}
+ table.cartoes.mov td:nth-child(1){grid-row:2;font-weight:400;font-size:13px;color:var(--muted)}
+ table.cartoes.mov td:nth-child(2){grid-row:1;grid-column:1;font-weight:600}
+ table.cartoes.mov td:nth-child(3){grid-row:1;grid-column:2;text-align:right!important;font-weight:700;white-space:nowrap!important}
+ table.cartoes.mov td[colspan]{grid-row:1;grid-column:1/-1;font-weight:400}
+ table:not(.cartoes) th,table:not(.cartoes) td{white-space:normal}
+}
+.bar-cli .campo{min-width:0}
+@media screen and (max-width:360px){.kpis .k{padding:12px 10px}.k b{font-size:18px}}

@@ -101,7 +101,7 @@ function criar(u){
   }
   function tabela(linhas,vazio){
     const dia=u.hoje();
-    return h('div',{class:'scroll'},h('table',{class:'esq',style:'min-width:640px'},h('thead',{},h('tr',{},h('th',{},'Data'),h('th',{},'Descrição'),h('th',{class:'n'},'Valor'),h('th',{},'Situação'),h('th',{class:'nao-imprime'},''))),
+    return h('div',{class:'scroll'},h('table',{class:'esq mov',style:'min-width:640px'},h('thead',{},h('tr',{},h('th',{},'Data'),h('th',{},'Descrição'),h('th',{class:'n'},'Valor'),h('th',{},'Situação'),h('th',{class:'nao-imprime'},''))),
       h('tbody',{},linhas.length?linhas.map(x=>{
         const entrada=x.tipo==='entrada',situ=x.pago_em?['ok',entrada?'Recebido':'Pago']:x.vencimento<dia?['warn','Vencido']:['nd','Em aberto'];
         return h('tr',{},h('td',{},u.dataBR(x.pago_em||x.vencimento)),h('td',{},x.descricao,h('br'),h('span',{class:'note'},x.categoria+' · '+(x.escopo==='empresa'?'Empresa':'Pessoal')+(x.fonte?' · '+x.fonte:''))),
