@@ -70,7 +70,10 @@ export function criarHandler({env,fetch,autenticar,agora=()=>new Date()}){
         conexao.banco=texto(item.connector?.name,60)||conexao.banco;
         conexao.atualizado_em=item.lastUpdatedAt||null;
         conexao.consentimento_ate=item.consentExpiresAt||null;
-        conexao.estado=['LOGIN_ERROR','OUTDATED','WAITING_USER_INPUT'].includes(item.status)?'atualizar':'ok';
+        // O banco pode atualizar só parte dos dados (ex.: limite mensal do Open Finance): o número fica velho.
+        // Só contas, movimentações e cartões mudam os números do painel; sem o detalhe, vale o resultado geral.
+        const detalhe=item.statusDetail,parcial=detalhe?['accounts','transactions','creditCards'].some(k=>detalhe[k]?.isUpdated===false):item.executionStatus==='PARTIAL_SUCCESS';
+        conexao.estado=['LOGIN_ERROR','OUTDATED','WAITING_USER_INPUT'].includes(item.status)?'atualizar':parcial?'parcial':'ok';
         const lidas=((await pegar('/accounts?itemId='+id)).results||[]).filter(c=>UUID.test(c.id));
         // Pelo Meu Pluggy o conector se chama sempre igual: os nomes das contas identificam o banco.
         if(/meu ?pluggy/i.test(conexao.banco)){

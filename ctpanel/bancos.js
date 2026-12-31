@@ -107,7 +107,7 @@ function criar(u){
   function tela(mes){
     if(!dados&&!erro){void carregar();return[h('div',{class:'card'},h('h3',{},'Bancos'),h('p',{class:'note',role:'status'},'Consultando os bancos…'))]}
     if(!dados)return[h('div',{class:'card'},h('h3',{},'Bancos'),h('p',{class:'note',role:'status'},erro),atualizar())];
-    const t=totais(dados,mes),avisos=dados.conexoes.filter(c=>c.estado!=='ok').map(c=>c.banco+(c.estado==='atualizar'?': renove a autorização no Pluggy Passport.':': não foi possível ler agora.'));
+    const t=totais(dados,mes),avisos=dados.conexoes.filter(c=>c.estado!=='ok').map(c=>c.banco+(c.estado==='atualizar'?': renove a autorização no Pluggy Passport.':c.estado==='parcial'?': o banco não atualizou todos os dados; saldo, limite ou movimentações podem estar atrasados.':': não foi possível ler agora.'));
     avisos.push(...alertas(dados.conexoes,Date.now()));
     if(mes<dados.desde.slice(0,7))avisos.push('O extrato dos bancos cobre só os últimos 12 meses.');
     if(dados.truncado)avisos.push('Há mais movimentações do que o painel carrega; os totais podem estar incompletos.');
@@ -143,7 +143,7 @@ function criar(u){
     const t=totais(dados,meses),periodo=meses.length>1?'em '+meses.length+' meses':'no mês',ruins=dados.conexoes.filter(c=>c.estado!=='ok').map(c=>c.banco);
     return h('div',{style:'margin-bottom:14px'},h('div',{class:'grid kpis'},u.cartao('Saldo nos bancos',din(t.saldo),'contas, hoje'),u.cartao('Usado nos cartões',din(t.usado),'inclui parcelas'),
       u.cartao('Limite livre',din(t.livre),'nos cartões'),u.cartao('Entrou '+periodo,din(t.entrou),'nas contas'),u.cartao('Gastos '+periodo,din(t.saiu),'contas e cartões')),
-      ruins.length?h('p',{class:'down',role:'alert'},'Os totais podem estar desatualizados ou incompletos. Falha na leitura ou autorização a renovar: '+ruins.join(', ')+'.'):null,
+      ruins.length?h('p',{class:'down',role:'alert'},'Os totais podem estar desatualizados ou incompletos. Confira em Financeiro > Bancos: '+ruins.join(', ')+'.'):null,
       alertas(dados.conexoes,Date.now()).map(a=>h('p',{class:'down',role:'alert'},a)),
       dados.truncado?h('p',{class:'down',role:'alert'},'Há mais movimentações do que o painel carrega; os totais podem estar incompletos.'):null,
       grafico());

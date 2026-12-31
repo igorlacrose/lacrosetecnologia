@@ -236,7 +236,7 @@ function barras(titulo,[nomeR,nomeD],d,temDespesa,nota){
   // No celular o desenho é mais estreito: cabe na tela sem encolher as letras.
   const W=estreita.matches?360:720,x0=estreita.matches?44:54,y0=218,alt=200,cw=(W-x0-6)/12,bw=Math.min(18,cw/2-(estreita.matches?3:5));
   const svg=s('svg',{class:'chart',viewBox:'0 0 '+W+' 244',role:'img','aria-label':nomeR+' e '+nomeD.toLowerCase()+' por mês'});
-  for(let i=0;i<=4;i++){const y=y0-alt*i/4;svg.append(s('line',{class:'grid-l',x1:x0,x2:W,y1:y,y2:y}),s('text',{x:x0-8,y:y+4,'text-anchor':'end'},oculto?'••':(topo*i/4).toLocaleString('pt-BR',{maximumFractionDigits:0})))}
+  for(let i=0;i<=4;i++){const y=y0-alt*i/4;svg.append(s('line',{class:'grid-l',x1:x0,x2:W,y1:y,y2:y}),s('text',{x:x0-8,y:y+4,'text-anchor':'end'},oculto?'••':(topo*i/4).toLocaleString('pt-BR',{maximumFractionDigits:2})))}
   d.forEach((x,k)=>{
     const c=x0+cw*k+cw/2,rotulo=NOMES_MES[Number(x.m.slice(5))-1];
     const tip=rotulo+' '+x.m.slice(0,4)+'\n'+nomeR+' '+brl(x.r)+'\n'+(temDespesa===null?nomeD+' sem dados':temDespesa+' '+brl(x.d));
