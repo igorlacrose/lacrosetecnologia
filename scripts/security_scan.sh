@@ -4,7 +4,7 @@
 set -euo pipefail
 REPO="$PWD"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 DETALHES="${DETALHES:-false}"
 case "$(uname -m)" in
   x86_64)  GA=x64;   OA=amd64; GS=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb; OS=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f ;;
@@ -36,7 +36,7 @@ SEMGREP_SEND_METRICS=off ./sg/bin/semgrep scan --metrics=off --disable-version-c
   --exclude vendor --exclude '*.min.js' --exclude 'supabase-*.js' \
   --json --output sg.json "$REPO" >/dev/null 2>&1 || { echo "Semgrep falhou"; exit 1; }
 
-DETALHES="$DETALHES" OSV_RC="$rc" REPO="$REPO" python3 -I - >>"$SUMMARY" <<'PY'
+DETALHES="$DETALHES" OSV_RC="$rc" REPO="$REPO" python3 -I - <<'PY' | tee -a "$SUMMARY"
 import json, os, collections
 detalhes = os.environ['DETALHES'] == 'true'
 repo = os.environ['REPO'] + '/'
