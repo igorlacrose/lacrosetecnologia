@@ -1,0 +1,24 @@
+name: Security Scan (relatório)
+on:
+  push:
+    branches: [chore/verificacoes-seguranca]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Gitleaks, OSV-Scanner e Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Executar verificações
+        env:
+          DETALHES: ${{ github.event.repository.private }}
+        run: bash scripts/security_scan.sh
